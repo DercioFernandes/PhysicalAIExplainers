@@ -144,6 +144,7 @@ The topic page passes these into every MDX file, so you can use them directly.
 | `caption` | string | | Caption text (or use a `slot="caption"` element for rich captions). |
 | `label` | string | | Lead-in such as "Figure 1". |
 | `id` | string | | Anchor for linking (`#fig-loop`). |
+| `minWidth` | CSS length | | Diagrams with small text: below this width the figure scrolls sideways inside itself instead of shrinking (e.g. `minWidth="740px"`). |
 
 ```mdx
 <Figure width="wide" label="Figure 1" caption="The perception-action loop." id="fig-loop">

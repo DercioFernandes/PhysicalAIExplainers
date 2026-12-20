@@ -46,7 +46,8 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
     const known = new Set(chips.map((c) => c.dataset.tag ?? ''));
 
     function apply(tag: string, updateUrl: boolean) {
-      if (!known.has(tag)) tag = '';
+      const unknown = tag && !known.has(tag) ? tag : '';
+      if (unknown) tag = '';
       let shown = 0;
       for (const item of items) {
         const itemTags = (item.dataset.tags ?? '').split(/\s+/).filter(Boolean);
@@ -58,9 +59,12 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
         chip.setAttribute('aria-pressed', String((chip.dataset.tag ?? '') === tag));
       }
       if (status) {
-        status.textContent = tag
-          ? `Showing ${shown} of ${items.length} ${noun} tagged “${tag}”`
-          : `Showing ${items.length} of ${items.length} ${noun}`;
+        status.textContent = unknown
+          ? `No ${noun} tagged #${unknown} yet. Showing all ${items.length}.`
+          : tag
+            ? `Showing ${shown} of ${items.length} ${noun} tagged “${tag}”`
+            : `Showing ${items.length} of ${items.length} ${noun}`;
+        status.classList.toggle('is-notice', Boolean(unknown));
       }
       if (updateUrl) {
         const u = new URL(window.location.href);
@@ -144,5 +148,10 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
     font-family: var(--font-mono);
     font-size: var(--step--2);
     color: var(--ink-3);
+  }
+  .tag-filter__status.is-notice {
+    color: var(--ink-2);
+    padding-left: 0.6rem;
+    border-left: 2px solid var(--accent);
   }
 </style>

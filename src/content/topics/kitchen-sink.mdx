@@ -127,7 +127,7 @@ ros2 run demo_nodes_cpp talker
 
 A text-width figure, sitting inside the reading column:
 
-<Figure label="Figure 1" caption="The sense-plan-act loop. Each arrow is a place where latency and noise enter." id="fig-loop">
+<Figure label="Figure 1" caption="The sense-plan-act loop. Each arrow is a place where latency and noise enter." id="fig-loop" minWidth="420px">
   <svg viewBox="0 0 520 170" role="img" aria-label="Diagram of a loop: sense, then policy, then act, then the world, back to sense">
     <defs>
       <marker id="ks-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -141,7 +141,7 @@ A text-width figure, sitting inside the reading column:
       <text x="260" y="81" fill="var(--ink)">Policy π</text>
       <rect x="400" y="50" width="110" height="52" rx="8" fill="var(--paper-2)" stroke="var(--rule-strong)" />
       <text x="455" y="81" fill="var(--ink)">Act</text>
-      <text x="260" y="160" fill="var(--ink-3)" font-size="12" font-family="var(--font-mono)">world</text>
+      <text x="260" y="160" fill="var(--ink-3)" font-size="14" font-family="var(--font-mono)">world</text>
     </g>
     <g stroke="var(--ink-3)" stroke-width="1.5" fill="none" marker-end="url(#ks-arrow)">
       <path d="M120 76 H200" />
@@ -153,9 +153,9 @@ A text-width figure, sitting inside the reading column:
 
 <Aside>Wide figures span the text column plus the margin column on large screens.</Aside>
 
-A wide figure, breaking out into the margin column:
+A wide figure, breaking out into the margin column. On a phone it keeps a minimum width (`minWidth`) and scrolls sideways inside itself, so its labels stay readable:
 
-<Figure width="wide" label="Figure 2" caption="Domain randomization: train across many randomized simulators so the real world looks like one more sample." id="fig-dr">
+<Figure width="wide" label="Figure 2" caption="Domain randomization: train across many randomized simulators so the real world looks like one more sample." id="fig-dr" minWidth="740px">
   <svg viewBox="0 0 860 220" role="img" aria-label="Six randomized simulated scenes on the left feed one policy, which is deployed to a real robot on the right">
     <g font-family="var(--font-sans)" font-size="13" text-anchor="middle">
       <g fill="var(--teal-soft)" stroke="var(--teal)">
@@ -166,7 +166,7 @@ A wide figure, breaking out into the margin column:
         <rect x="125" y="120" width="90" height="70" rx="6" opacity="0.9" />
         <rect x="230" y="120" width="90" height="70" rx="6" opacity="0.5" />
       </g>
-      <g fill="var(--ink-2)" font-size="11" font-family="var(--font-mono)">
+      <g fill="var(--ink-2)" font-size="13" font-family="var(--font-mono)">
         <text x="65" y="60">sim #1</text>
         <text x="170" y="60">sim #2</text>
         <text x="275" y="60">sim #3</text>
@@ -178,13 +178,13 @@ A wide figure, breaking out into the margin column:
       <text x="470" y="115" fill="var(--ink)" font-size="15">Policy π</text>
       <rect x="640" y="60" width="200" height="100" rx="10" fill="var(--paper-2)" stroke="var(--rule-strong)" />
       <text x="740" y="106" fill="var(--ink)" font-size="15">Real robot</text>
-      <text x="740" y="128" fill="var(--ink-3)" font-size="12">"just another sim"</text>
+      <text x="740" y="130" fill="var(--ink-3)" font-size="13">"just another sim"</text>
     </g>
     <g stroke="var(--ink-3)" stroke-width="1.5" fill="none">
       <path d="M330 105 H395" />
       <path d="M545 110 H635" stroke="var(--accent)" stroke-width="2" />
     </g>
-    <text x="590" y="100" font-family="var(--font-mono)" font-size="11" fill="var(--accent)" text-anchor="middle">zero-shot</text>
+    <text x="590" y="100" font-family="var(--font-mono)" font-size="13" fill="var(--accent)" text-anchor="middle">zero-shot</text>
   </svg>
 </Figure>
 

@@ -33,7 +33,7 @@ const hasReferences = references.length > 0;
 const description = subtitle || `${title}: an interactive explainer.`;
 ---
 
-<BaseLayout title={title} description={description} noindex={hidden}>
+<BaseLayout title={title} description={description} noindex={hidden} ogType="article">
   <ProgressBar slot="top" target="[data-topic-article]" />
 
   <article class="topic" data-topic-article>

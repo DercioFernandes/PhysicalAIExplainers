@@ -34,7 +34,7 @@ const list = items;
         </ol>
       </nav>
     ) : (
-      <details class="toc toc--inline">
+      <details class="toc toc--inline" data-toc-inline>
         <summary class="toc__summary">
           <span class="eyebrow">Contents</span>
           <span class="toc__count">{list.length} sections</span>
@@ -53,6 +53,15 @@ const list = items;
       </details>
     ))
 }
+
+<script>
+  // Inline (< 75em) variant: close the disclosure once a section link is chosen.
+  document.querySelectorAll<HTMLDetailsElement>('details[data-toc-inline]').forEach((details) => {
+    details.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a[href^="#"]')) details.open = false;
+    });
+  });
+</script>
 
 <style>
   .toc {

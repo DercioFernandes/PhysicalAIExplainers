@@ -17,7 +17,7 @@ const { tex, display = false } = Astro.props;
 const html = katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: false, output: 'htmlAndMathml' });
 ---
 
-{display ? <div class="math math--display" set:html={html} /> : <span class="math math--inline" set:html={html} />}
+{display ? <div class="math math--display" tabindex="0" role="group" aria-label="Scrollable equation" set:html={html} /> : <span class="math math--inline" set:html={html} />}
 
 <style>
   .math--display {
@@ -27,9 +27,26 @@ const html = katex.renderToString(tex, { displayMode: display, throwOnError: fal
     overflow-y: hidden;
     padding-block: 0.25em;
     -webkit-overflow-scrolling: touch;
+    /* Scroll hint: shadows mark the edge that has more equation; paper-coloured covers
+       scroll with the content and hide each shadow once that end is reached. */
+    --scroll-shadow: color-mix(in srgb, var(--ink) 22%, transparent);
+    background:
+      linear-gradient(to right, var(--paper) 40%, transparent) left / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--paper) 40%, transparent) right / 2.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--scroll-shadow), transparent) left / 0.85rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right / 0.85rem 100% no-repeat scroll;
   }
+  .math--display:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: var(--radius-s);
+  }
+  /* The wrapper is the scroll container (it carries the hint and tabindex), so the
+     global `.prose .katex-display` scroller is switched off inside it. */
   .math--display :global(.katex-display) {
     margin: 0;
+    overflow: visible;
+    padding-block: 0;
   }
   .math--inline {
     white-space: nowrap;

@@ -16,9 +16,11 @@ interface Props {
   description?: string;
   /** Add <meta name="robots" content="noindex"> (e.g. the kitchen-sink page). */
   noindex?: boolean;
+  /** Open Graph type: 'article' for explainers. */
+  ogType?: 'website' | 'article';
 }
 
-const { title, description = site.description, noindex = false } = Astro.props;
+const { title, description = site.description, noindex = false, ogType = 'website' } = Astro.props;
 const fullTitle = title ? `${title} · ${site.title}` : site.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -35,7 +37,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={site.title} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <!-- TODO: add og:image / twitter:image (1200x630) once there is artwork. -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#191714" media="(prefers-color-scheme: dark)" />
@@ -47,6 +55,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         try { t = localStorage.getItem('theme'); } catch {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
+        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', t === 'dark' ? '#191714' : '#f7f4ee'));
       })();
     </script>
     <slot name="head" />

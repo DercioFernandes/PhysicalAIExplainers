@@ -28,14 +28,27 @@ wide figures that span text plus margin, and full-bleed figures.
   so remark-math and rehype-katex work. KaTeX renders at build time; there is no math JS on the client.
 - **Plain CSS + tokens, not Tailwind** (a deliberate deviation from the workspace default). The editorial layout
   (break-out widths, floated margin notes, serif prose) is clearer as real CSS than as utility classes.
-- **Shiki dual themes** (github-light / github-dark-dimmed) through CSS variables (`defaultColor: false`).
+- **KaTeX pinned to 0.16.47**, the same version rehype-katex 7 bundles. KaTeX 0.19 renamed `.sizing` to
+  `.katex-sizing`, so mixing versions made `$…$` subscripts render full size. Upgrade katex only together with rehype-katex.
+- **`$$…$$` display math** is made keyboard-scrollable by a small inline rehype step in astro.config.mjs, and gets
+  scroll-shadow edge hints in global.css.
+- **Shiki dual themes** (github-light-high-contrast / github-dark-dimmed) through CSS variables (`defaultColor: false`).
+  Comment-token colours are nudged in global.css to pass AA on the paper backgrounds.
 - **Citations:** each topic's frontmatter lists `references`. The topic page puts them in `Astro.locals.references`
   before rendering the MDX; `<Ref id>` reads them to number citations. Numbers follow list order.
 - **Hosting:** GitHub Pages through GitHub Actions (`withastro/action`), with base `/physical-ai-explainers`.
   MuJoCo WASM runs single-threaded on Pages. Threaded builds need COOP/COEP; on Pages use `coi-serviceworker`,
   or move to Cloudflare Pages and use a `_headers` file.
 
+## Verification log (2026-12-20)
+- `npm run build` exits 0 (14 pages, 404 included). The only build warning is the intentional unknown `<Ref id="does-not-exist">` in the kitchen sink.
+- Playwright over 13 routes × 360/768/1440 × light/dark: no horizontal overflow, no console errors or warnings, no failed requests.
+- An independent QA pass (web-qa agent) reported 17 defects; all were fixed and re-verified (math sizing, header blur, Shiki contrast,
+  tooltip Escape, figure legibility on mobile, equation scroll hints, card alignment, a11y names, 404 page, OG meta and more).
+
 ## Open questions / next steps
 - Replace placeholder intro, about text and the sim demo URL (`src/site.config.ts`).
 - Write explainers topic by topic.
-- Add an OG image per topic later.
+- Add a default og:image / twitter:image (1200×630) and per-topic images later (a TODO is in BaseLayout).
+- Optional: @astrojs/sitemap (needs a version that works with Astro 7.3).
+- Author/title text in the Ref tooltip is static. If a topic ever has dozens of refs, consider a single shared tooltip element.

@@ -228,6 +228,13 @@ a:hover {
 [data-theme='dark'] .astro-code span {
   color: var(--shiki-dark);
 }
+/* Comment tokens in both themes sit just under AA on our paper backgrounds; nudge them. */
+.astro-code span[style*='--shiki-light:#66707B'] {
+  --shiki-light: #5a636d !important;
+}
+.astro-code span[style*='--shiki-dark:#768390'] {
+  --shiki-dark: #8d99a6 !important;
+}
 
 /* Tables */
 .prose table {
@@ -255,6 +262,16 @@ a:hover {
   overflow-x: auto;
   overflow-y: hidden;
   padding-block: 0.4em;
+  /* Scroll shadows: edge hint appears only when the equation overflows. */
+  background:
+    linear-gradient(to right, var(--paper) 45%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--paper) 45%, transparent) right / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink) 22%, transparent), transparent) left / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink) 22%, transparent), transparent) right / 0.9rem 100% no-repeat scroll;
+}
+/* Inside <Math display>, the wrapper is the scroller instead. */
+.prose .math--display .katex-display {
+  background: none;
 }
 
 /* Break-out widths */

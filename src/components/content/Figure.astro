@@ -14,16 +14,34 @@ interface Props {
   /** Short label shown before the caption, e.g. "Figure 1". */
   label?: string;
   id?: string;
+  /**
+   * Minimum rendered width of the figure content (any CSS length, e.g. "640px").
+   * Below it the figure scrolls sideways inside itself instead of shrinking, which keeps
+   * diagram labels legible on phones. Leave unset for figures that scale fine.
+   */
+  minWidth?: string;
   /** Extra classes for the <figure>. */
   class?: string;
 }
 
-const { width = 'text', caption, label, id, class: className } = Astro.props;
+const { width = 'text', caption, label, id, minWidth, class: className } = Astro.props;
 const hasCaption = Boolean(caption || label || Astro.slots.has('caption'));
 ---
 
 <figure id={id} class:list={['figure', `figure--${width}`, width !== 'text' && `l-${width}`, className]}>
-  <div class="figure__body"><slot /></div>
+  {
+    minWidth ? (
+      <div class="figure__body figure__scroll" tabindex="0" role="group" aria-label={caption || label || 'Scrollable figure'}>
+        <div class="figure__scroll-inner" style={`min-width: ${minWidth}`}>
+          <slot />
+        </div>
+      </div>
+    ) : (
+      <div class="figure__body">
+        <slot />
+      </div>
+    )
+  }
   {
     hasCaption && (
       <figcaption class="figure__caption">
@@ -42,9 +60,32 @@ const hasCaption = Boolean(caption || label || Astro.slots.has('caption'));
   .figure__body > :global(svg),
   .figure__body > :global(img),
   .figure__body > :global(canvas),
-  .figure__body > :global(video) {
+  .figure__body > :global(video),
+  .figure__scroll-inner > :global(svg),
+  .figure__scroll-inner > :global(img),
+  .figure__scroll-inner > :global(canvas),
+  .figure__scroll-inner > :global(video) {
     width: 100%;
     height: auto;
+  }
+  /* Scrollable figure: edge shadows appear only on the side that has more content
+     (the paper-coloured covers scroll with the content and hide each shadow at its end). */
+  .figure__scroll {
+    --scroll-shadow: color-mix(in srgb, var(--ink) 22%, transparent);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--radius-s);
+    background:
+      linear-gradient(to right, var(--paper) 40%, transparent) left / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--paper) 40%, transparent) right / 2.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--scroll-shadow), transparent) left / 0.85rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right / 0.85rem 100% no-repeat scroll;
+  }
+  .figure__scroll:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
   .figure__caption {
     margin-top: 0.75em;

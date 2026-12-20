@@ -31,8 +31,8 @@ if (!entry) {
         <span class="visually-hidden">Reference </span>[{index + 1}]
       </a>
       <span class="cite__tip" id={tipId} role="tooltip">
-        <span class="cite__authors">{entry.authors}</span>
-        <span class="cite__title">{entry.title}</span>
+        <span class="cite__authors">{entry.authors}<span class="visually-hidden">{/[.?!]$/.test(entry.authors) ? ' ' : '. '}</span></span>
+        <span class="cite__title">{entry.title}{(entry.venue || entry.year) && <span class="visually-hidden">{/[.?!]$/.test(entry.title) ? ' ' : '. '}</span>}</span>
         {(entry.venue || entry.year) && (
           <span class="cite__meta">{[entry.venue, entry.year].filter(Boolean).join(' · ')}</span>
         )}
@@ -44,6 +44,25 @@ if (!entry) {
     </span>
   )
 }
+
+<script>
+  // WCAG 1.4.13: Escape dismisses an open citation tooltip without moving hover or focus.
+  // The dismissal is cleared once the pointer leaves or focus moves out of that citation.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const focused = document.activeElement?.closest?.('.cite');
+    const open = [...document.querySelectorAll<HTMLElement>('.cite:hover')];
+    if (focused instanceof HTMLElement) open.push(focused);
+    for (const cite of open) cite.dataset.dismissed = '';
+  });
+  const clear = (e: Event) => {
+    const cite = (e.target as Element | null)?.closest?.('.cite');
+    const to = (e as MouseEvent | FocusEvent).relatedTarget as Node | null;
+    if (cite instanceof HTMLElement && !(to && cite.contains(to))) delete cite.dataset.dismissed;
+  };
+  document.addEventListener('mouseout', clear);
+  document.addEventListener('focusout', clear);
+</script>
 
 <style>
   .cite {
@@ -103,6 +122,9 @@ if (!entry) {
     visibility: visible;
     transform: translate(-50%, 0);
     transition-delay: 0s;
+  }
+  .cite[data-dismissed] .cite__tip {
+    display: none;
   }
   @starting-style {
     .cite:hover .cite__tip,

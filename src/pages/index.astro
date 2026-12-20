@@ -58,6 +58,16 @@ const published = topics.filter((t) => t.data.status === 'published').length;
         ))
       }
     </ul>
+
+    <aside class="topics__cta" aria-label="Where to start">
+      <p class="topics__cta-text">
+        <span class="eyebrow">Not sure where to start?</span>
+        <span class="topics__cta-line">The learning path lays the topics out by what each one builds on.</span>
+      </p>
+      <a class="topics__cta-link" href={url('/path/')}>
+        Follow the learning path <span aria-hidden="true">→</span>
+      </a>
+    </aside>
   </section>
 </BaseLayout>
 
@@ -182,7 +192,7 @@ const published = topics.filter((t) => t.data.status === 'published').length;
 
   /* ---------- Topics ---------- */
   .topics {
-    padding-bottom: clamp(4rem, 10vw, 7rem);
+    padding-bottom: 0; /* the site footer's own top margin provides the closing space */
   }
   .topics__head {
     padding-top: 2rem;
@@ -216,8 +226,73 @@ const published = topics.filter((t) => t.data.status === 'published').length;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
     gap: 1rem;
   }
+  /* Grid items stretch to the row height; the card fills its li so footers align per row. */
+  .topics__grid > li {
+    display: flex;
+    align-items: stretch;
+  }
+  .topics__grid > li > :global(.topic-card) {
+    flex: 1 1 auto;
+  }
   .topics__grid > li[hidden] {
     display: none;
+  }
+
+  /* Closing CTA row */
+  .topics__cta {
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+  .topics__cta-text {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .topics__cta-line {
+    font-family: var(--font-serif);
+    font-size: var(--step-1);
+    line-height: 1.35;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .topics__cta-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 2.75rem;
+    padding: 0.7rem 1.15rem;
+    border: 1px solid var(--ink);
+    border-radius: var(--radius-s);
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 0.98rem;
+    color: var(--ink);
+    text-decoration: none;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out);
+  }
+  .topics__cta-link span {
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .topics__cta-link:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  .topics__cta-link:hover span {
+    transform: translateX(3px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .topics__cta-link:hover span {
+      transform: none;
+    }
   }
   @media (min-width: 56em) {
     .topics__head {

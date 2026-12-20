@@ -1,0 +1,63 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/topics';
+---
+
+<BaseLayout title="Page not found" noindex>
+  <section class="container nf">
+    <p class="eyebrow">Error 404</p>
+    <h1>This page wandered out of the workspace.</h1>
+    <p class="lede">
+      The link may be old, or the explainer it points to hasn't been written yet. Try one of these instead:
+    </p>
+    <ul class="nf__links">
+      <li><a href={url('/')}>All topics <span aria-hidden="true">→</span></a></li>
+      <li><a href={url('/path/')}>Learning path <span aria-hidden="true">→</span></a></li>
+      <li><a href={url('/about/')}>About <span aria-hidden="true">→</span></a></li>
+    </ul>
+  </section>
+</BaseLayout>
+
+<style>
+  .nf {
+    padding-block: clamp(4rem, 12vw, 9rem) 2rem;
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+  h1 {
+    font-family: var(--font-serif);
+    font-size: var(--step-3);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin-top: 0.6rem;
+    text-wrap: balance;
+  }
+  .lede {
+    margin-top: 1.2rem;
+    font-family: var(--font-serif);
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--ink-2);
+    max-width: 36rem;
+  }
+  .nf__links {
+    list-style: none;
+    padding: 0;
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .nf__links a {
+    display: inline-block;
+    padding: 0.6rem 1rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-m);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .nf__links a:hover {
+    background: var(--paper-2);
+    border-color: var(--ink-3);
+  }
+</style>

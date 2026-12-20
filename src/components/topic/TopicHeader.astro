@@ -1,7 +1,7 @@
 ---
 import DifficultyPips from '../site/DifficultyPips.astro';
 import StatusBadge from '../site/StatusBadge.astro';
-import { url, type Topic } from '../../lib/topics';
+import { url, getTopics, allTags, type Topic } from '../../lib/topics';
 
 interface Props {
   entry: Topic;
@@ -9,6 +9,8 @@ interface Props {
 
 const { entry } = Astro.props;
 const { title, subtitle, difficulty, status, readingTime, tags, order, hidden, updated } = entry.data;
+// Only link tags the home-page filter knows (used by at least one visible topic).
+const filterTags = new Set(allTags(await getTopics()));
 const number = String(order).padStart(2, '0');
 const updatedLabel = updated?.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 ---
@@ -48,7 +50,11 @@ const updatedLabel = updated?.toLocaleDateString('en-GB', { year: 'numeric', mon
       <ul class="topic-header__tags" aria-label="Tags">
         {tags.map((tag) => (
           <li>
-            <a href={`${url('/')}?tag=${encodeURIComponent(tag)}`}>#{tag}</a>
+            {filterTags.has(tag) ? (
+              <a href={`${url('/')}?tag=${encodeURIComponent(tag)}`}>#{tag}</a>
+            ) : (
+              <span>#{tag}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -133,7 +139,8 @@ const updatedLabel = updated?.toLocaleDateString('en-GB', { year: 'numeric', mon
     font-family: var(--font-mono);
     font-size: var(--step--2);
   }
-  .topic-header__tags a {
+  .topic-header__tags a,
+  .topic-header__tags span {
     color: var(--ink-3);
     text-decoration: none;
   }

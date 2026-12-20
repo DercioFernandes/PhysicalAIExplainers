@@ -1,7 +1,7 @@
 ---
 import StatusBadge from './StatusBadge.astro';
 import DifficultyPips from './DifficultyPips.astro';
-import { topicHref, type Topic } from '../../lib/topics';
+import { topicHref, statusLabel, difficultyLabel, type Topic } from '../../lib/topics';
 
 interface Props {
   topic: Topic;
@@ -13,14 +13,32 @@ const { topic, headingLevel = 3 } = Astro.props;
 const { title, subtitle, status, difficulty, readingTime, tags, order } = topic.data;
 const num = String(order).padStart(2, '0');
 const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
+const titleId = `card-title-${topic.id}`;
+const descId = `card-desc-${topic.id}`;
+// Concise accessible description: topic number, subtitle, status, difficulty, reading time, tags.
+const description = [
+  `Topic ${order}`,
+  subtitle || null,
+  statusLabel[status],
+  difficultyLabel[difficulty],
+  `about ${readingTime} min read`,
+  tags.length ? `tags: ${tags.join(', ')}` : null,
+]
+  .filter(Boolean)
+  .join('. ') + '.';
 ---
 
-<a class:list={['topic-card', `topic-card--${status}`]} href={topicHref(topic.id)}>
+<a
+  class:list={['topic-card', `topic-card--${status}`]}
+  href={topicHref(topic.id)}
+  aria-labelledby={titleId}
+  aria-describedby={descId}
+>
   <div class="topic-card__top">
     <span class="topic-card__num" aria-hidden="true">{num}</span>
     <StatusBadge status={status} />
   </div>
-  <Heading class="topic-card__title"><span class="visually-hidden">{num}. </span>{title}</Heading>
+  <Heading class="topic-card__title" id={titleId}>{title}</Heading>
   {
     subtitle ? (
       <p class="topic-card__subtitle">{subtitle}</p>
@@ -28,20 +46,20 @@ const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
       <p class="topic-card__subtitle topic-card__subtitle--empty">Subtitle coming soon</p>
     )
   }
-  <div class="topic-card__meta">
-    <DifficultyPips difficulty={difficulty} />
-    <span class="topic-card__time"><span aria-hidden="true">~</span><span class="visually-hidden">About </span>{readingTime} min read</span>
-  </div>
   {
     tags.length > 0 && (
-      <p class="topic-card__tags">
-        <span class="visually-hidden">Tags: </span>
-        {tags.map((tag, i) => (
-          <span class="topic-card__tag">#{tag}{i < tags.length - 1 && <span class="visually-hidden">,</span>}</span>
+      <p class="topic-card__tags" aria-hidden="true">
+        {tags.map((tag) => (
+          <span class="topic-card__tag">#{tag}</span>
         ))}
       </p>
     )
   }
+  <div class="topic-card__meta">
+    <DifficultyPips difficulty={difficulty} />
+    <span class="topic-card__time"><span aria-hidden="true">~</span><span class="visually-hidden">About </span>{readingTime} min read</span>
+  </div>
+  <span class="visually-hidden" id={descId}>{description}</span>
 </a>
 
 <style>
@@ -154,6 +172,7 @@ const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
     color: var(--ink-3);
   }
   .topic-card__tags {
+    margin-top: 0.1rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.2rem 0.7rem;

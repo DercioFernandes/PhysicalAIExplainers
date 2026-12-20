@@ -18,7 +18,10 @@
   const sync = () => {
     const dark = root.dataset.theme === 'dark';
     btn?.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
-    btn?.setAttribute('aria-pressed', String(dark));
+    // Keep the mobile browser bar in step with the in-page theme.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.setAttribute('content', dark ? '#191714' : '#f7f4ee');
+    });
   };
   sync();
   btn?.addEventListener('click', () => {

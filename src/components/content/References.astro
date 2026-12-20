@@ -11,6 +11,11 @@ const { items = [] } = Astro.props;
 // <Ref> records citations in Astro.locals while the MDX body renders (before this list).
 // Only cited entries get a back-link, so ↩ never points at a missing anchor.
 const cited = Astro.locals.citeCounts ?? {};
+/** Append a period unless the text already ends in terminal punctuation. */
+const end = (text: string | number) => {
+  const t = String(text).trim();
+  return /[.?!]$/.test(t) ? t : `${t}.`;
+};
 ---
 
 {
@@ -18,21 +23,21 @@ const cited = Astro.locals.citeCounts ?? {};
     <ol class="refs">
       {items.map((r) => (
         <li class="refs__item" id={`ref-${r.id}`}>
-          <span class="refs__authors">{r.authors.replace(/\.$/, '')}.</span>{' '}
+          <span class="refs__authors">{end(r.authors)}</span>{' '}
           <span class="refs__title">
             {r.url ? (
               <a href={r.url} rel="noopener" target="_blank">
-                {r.title}.
+                {end(r.title)}
                 <span class="visually-hidden"> (opens in a new tab)</span>
               </a>
             ) : (
-              `${r.title}.`
+              end(r.title)
             )}
           </span>
           {(r.venue || r.year) && (
             <>
               {' '}
-              <span class="refs__meta">{[r.venue, r.year].filter(Boolean).join(', ')}.</span>
+              <span class="refs__meta">{end([r.venue, r.year].filter(Boolean).join(', '))}</span>
             </>
           )}
           {r.note && (
