@@ -1,0 +1,148 @@
+---
+/**
+ * Tag filter chips for the topic grid. Progressive enhancement:
+ * without JS the chips stay hidden and every card shows.
+ * With JS, it filters elements matching `[data-tags]` inside #listId
+ * (data-tags is a space-separated tag list) and syncs ?tag= in the URL.
+ */
+interface Props {
+  tags: string[];
+  /** id of the element that contains the filterable `[data-tags]` items. */
+  listId: string;
+  /** Total number of items, for the initial status text. */
+  total: number;
+  /** Noun for the status line, e.g. "topics". */
+  noun?: string;
+}
+
+const { tags, listId, total, noun = 'topics' } = Astro.props;
+---
+
+<div class="tag-filter" data-tag-filter data-list={listId} data-noun={noun} hidden>
+  <div class="tag-filter__row" role="group" aria-label="Filter topics by tag">
+    <span class="tag-filter__label eyebrow" aria-hidden="true">Filter</span>
+    <button type="button" class="tag-filter__chip" data-tag="" aria-pressed="true">All</button>
+    {
+      tags.map((tag) => (
+        <button type="button" class="tag-filter__chip" data-tag={tag} aria-pressed="false">
+          <span aria-hidden="true">#</span>{tag}
+        </button>
+      ))
+    }
+  </div>
+  <p class="tag-filter__status" aria-live="polite" aria-atomic="true" data-status>
+    Showing {total} of {total} {noun}
+  </p>
+</div>
+
+<script>
+  function initTagFilter(root: HTMLElement) {
+    const list = document.getElementById(root.dataset.list ?? '');
+    if (!list) return;
+    const items = Array.from(list.querySelectorAll<HTMLElement>('[data-tags]'));
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-tag]'));
+    const status = root.querySelector<HTMLElement>('[data-status]');
+    const noun = root.dataset.noun ?? 'items';
+    const known = new Set(chips.map((c) => c.dataset.tag ?? ''));
+
+    function apply(tag: string, updateUrl: boolean) {
+      if (!known.has(tag)) tag = '';
+      let shown = 0;
+      for (const item of items) {
+        const itemTags = (item.dataset.tags ?? '').split(/\s+/).filter(Boolean);
+        const match = !tag || itemTags.includes(tag);
+        item.hidden = !match;
+        if (match) shown++;
+      }
+      for (const chip of chips) {
+        chip.setAttribute('aria-pressed', String((chip.dataset.tag ?? '') === tag));
+      }
+      if (status) {
+        status.textContent = tag
+          ? `Showing ${shown} of ${items.length} ${noun} tagged “${tag}”`
+          : `Showing ${items.length} of ${items.length} ${noun}`;
+      }
+      if (updateUrl) {
+        const u = new URL(window.location.href);
+        if (tag) u.searchParams.set('tag', tag);
+        else u.searchParams.delete('tag');
+        history.replaceState(history.state, '', u);
+      }
+    }
+
+    root.addEventListener('click', (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tag]');
+      if (!chip) return;
+      const tag = chip.dataset.tag ?? '';
+      const isActive = chip.getAttribute('aria-pressed') === 'true';
+      // Single-select; clicking the active tag returns to All.
+      apply(isActive ? '' : tag, true);
+    });
+
+    const initial = new URL(window.location.href).searchParams.get('tag') ?? '';
+    root.hidden = false;
+    apply(initial, false);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-tag-filter]').forEach(initTagFilter);
+</script>
+
+<style>
+  .tag-filter {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .tag-filter[hidden] {
+    display: none;
+  }
+  .tag-filter__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .tag-filter__label {
+    margin-right: 0.35rem;
+  }
+  .tag-filter__chip {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    line-height: 1;
+    padding: 0.5em 0.8em;
+    min-height: 2.25rem;
+    border-radius: 999px;
+    border: 1px solid var(--rule-strong);
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out);
+  }
+  .tag-filter__chip span {
+    color: var(--ink-3);
+  }
+  .tag-filter__chip:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+  .tag-filter__chip[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .tag-filter__chip[aria-pressed='true'] span {
+    color: inherit;
+  }
+  .tag-filter__chip:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 999px;
+  }
+  .tag-filter__status {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+</style>

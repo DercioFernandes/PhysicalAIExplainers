@@ -1,0 +1,36 @@
+---
+/**
+ * <Math> — KaTeX rendered at build time (no client JS). The topic layout loads katex.min.css.
+ *   <Math tex="\dot{x} = f(x, u)" />             inline
+ *   <Math tex="J(\theta) = \dots" display />      block, scrolls horizontally if too wide
+ * In MDX you can also write $...$ and $$...$$ (remark-math + rehype-katex).
+ * Tip: in MDX attributes use a JS string for backslash-heavy TeX: tex={String.raw`\frac{a}{b}`}.
+ */
+import katex from 'katex';
+
+interface Props {
+  tex: string;
+  display?: boolean;
+}
+
+const { tex, display = false } = Astro.props;
+const html = katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: false, output: 'htmlAndMathml' });
+---
+
+{display ? <div class="math math--display" set:html={html} /> : <span class="math math--inline" set:html={html} />}
+
+<style>
+  .math--display {
+    margin-block: 1.2em;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 0.25em;
+    -webkit-overflow-scrolling: touch;
+  }
+  .math--display :global(.katex-display) {
+    margin: 0;
+  }
+  .math--inline {
+    white-space: nowrap;
+  }
+</style>

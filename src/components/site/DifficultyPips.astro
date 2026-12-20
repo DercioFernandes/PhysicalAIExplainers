@@ -1,0 +1,56 @@
+---
+import { difficultyLabel, difficultyLevel, type Difficulty } from '../../lib/topics';
+
+interface Props {
+  difficulty: Difficulty;
+  size?: 'sm' | 'md';
+  /** Show the text label next to the pips (default true). When false it stays visually hidden. */
+  showLabel?: boolean;
+}
+
+const { difficulty, size = 'sm', showLabel = true } = Astro.props;
+const level = difficultyLevel[difficulty];
+---
+
+<span class:list={['difficulty', `difficulty--${size}`]} data-level={level}>
+  <span class="difficulty__pips" aria-hidden="true">
+    {[1, 2, 3].map((i) => <span class:list={['difficulty__pip', { 'is-on': i <= level }]} />)}
+  </span>
+  <span class:list={['difficulty__label', { 'visually-hidden': !showLabel }]}>
+    <span class="visually-hidden">Difficulty: </span>{difficultyLabel[difficulty]}
+  </span>
+</span>
+
+<style>
+  .difficulty {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .difficulty--md {
+    font-size: var(--step-0);
+  }
+  .difficulty__pips {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .difficulty__pip {
+    width: 0.32em;
+    border-radius: 1px;
+    border: 1px solid var(--ink-3);
+    background: transparent;
+  }
+  /* Rising bars, like a signal meter */
+  .difficulty__pip:nth-child(1) { height: 0.5em; }
+  .difficulty__pip:nth-child(2) { height: 0.75em; }
+  .difficulty__pip:nth-child(3) { height: 1em; }
+  .difficulty__pip.is-on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+</style>

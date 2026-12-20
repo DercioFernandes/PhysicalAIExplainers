@@ -1,0 +1,228 @@
+---
+/**
+ * Topic page layout.
+ *
+ * >= 75em (1200px) the article is a 5-track grid, centered:
+ *   [TOC rail] [gap] [prose: --measure] [--col-gap] [margin column: --margin-col]
+ * The TOC rail and its gap may shrink (minmax) so the grid fits at exactly 1200px; the prose
+ * and margin tracks are fixed, because global.css positions margin notes and .l-wide figures
+ * with those exact widths. The margin track is left empty here: notes and wide figures
+ * overflow into it from the prose column.
+ * Below 75em: one centered column; the TOC becomes a collapsible "Contents" box.
+ */
+import 'katex/dist/katex.min.css';
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import ProgressBar from '../components/topic/ProgressBar.astro';
+import TopicHeader from '../components/topic/TopicHeader.astro';
+import ComingSoon from '../components/topic/ComingSoon.astro';
+import PrereqBox from '../components/topic/PrereqBox.astro';
+import Toc from '../components/topic/Toc.astro';
+import PrevNext from '../components/topic/PrevNext.astro';
+import References from '../components/content/References.astro';
+import type { Topic } from '../lib/topics';
+
+interface Props {
+  entry: Topic;
+  headings: MarkdownHeading[];
+}
+
+const { entry, headings } = Astro.props;
+const { title, subtitle, status, hidden, references } = entry.data;
+const hasReferences = references.length > 0;
+const description = subtitle || `${title}: an interactive explainer.`;
+---
+
+<BaseLayout title={title} description={description} noindex={hidden}>
+  <ProgressBar slot="top" target="[data-topic-article]" />
+
+  <article class="topic" data-topic-article>
+    <div class="topic__grid">
+      <div class="topic__head">
+        <TopicHeader entry={entry} />
+        <ComingSoon status={status} />
+      </div>
+
+      <div class="topic__rail">
+        <div class="topic__rail-inner">
+          <Toc headings={headings} hasReferences={hasReferences} variant="rail" />
+        </div>
+      </div>
+
+      <div class="topic__body">
+        <PrereqBox entry={entry} />
+        <div class="topic__toc-inline">
+          <Toc headings={headings} hasReferences={hasReferences} variant="inline" />
+        </div>
+
+        <div class="prose topic__prose">
+          <slot />
+        </div>
+
+        {
+          hasReferences && (
+            <section id="references" class="prose topic__refs" aria-labelledby="references-title">
+              <h2 id="references-title">References</h2>
+              <References items={references} />
+            </section>
+          )
+        }
+      </div>
+
+      <footer class="topic__footer">
+        <PrevNext entry={entry} />
+      </footer>
+    </div>
+  </article>
+</BaseLayout>
+
+<script>
+  // Scroll-spy: highlight the TOC entry of the section being read.
+  // A heading becomes "current" once it crosses a band near the top of the viewport.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')];
+  const ids = [...new Set(links.map((a) => a.dataset.tocLink!))];
+  const targets = ids
+    .map((id) => document.getElementById(id))
+    .filter((el): el is HTMLElement => Boolean(el));
+
+  if (targets.length > 0 && 'IntersectionObserver' in window) {
+    const order = targets.map((t) => t.id);
+    let active = -1;
+
+    const setActive = (i: number) => {
+      if (i === active) return;
+      active = i;
+      const id = order[i];
+      for (const a of links) {
+        if (a.dataset.tocLink === id) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      }
+    };
+
+    // The real header height (it wraps to two rows on phones), not just the --header-h token.
+    const headerH =
+      document.querySelector<HTMLElement>('.site-header')?.offsetHeight ??
+      parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.75;
+    const io = new IntersectionObserver(
+      (entries) => {
+        let entered = -1;
+        let leftDown = -2;
+        for (const e of entries) {
+          const i = order.indexOf(e.target.id);
+          if (e.isIntersecting) entered = Math.max(entered, i);
+          else if (i === active && e.boundingClientRect.top > (e.rootBounds?.bottom ?? innerHeight)) {
+            // The current heading left the band downwards (reader scrolled up): previous section.
+            leftDown = i - 1;
+          }
+        }
+        if (entered >= 0) setActive(entered);
+        else if (leftDown > -2) setActive(leftDown);
+      },
+      { rootMargin: `-${Math.round(headerH + 8)}px 0px -60% 0px` },
+    );
+    targets.forEach((t) => io.observe(t));
+
+    // At the very bottom the last (short) section may never reach the band.
+    let queued = false;
+    const atBottom = () => {
+      queued = false;
+      const doc = document.documentElement;
+      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) setActive(order.length - 1);
+      else if (targets[0].getBoundingClientRect().top > innerHeight * 0.4) setActive(-1);
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!queued) {
+          queued = true;
+          requestAnimationFrame(atBottom);
+        }
+      },
+      { passive: true },
+    );
+  }
+</script>
+
+<style>
+  .topic {
+    padding-inline: var(--gutter);
+  }
+  .topic__grid {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure));
+    justify-content: center;
+  }
+  .topic__head,
+  .topic__body {
+    min-width: 0;
+  }
+  .topic__rail {
+    display: none;
+  }
+  .topic__body {
+    padding-top: 2rem;
+    padding-bottom: clamp(3rem, 8vw, 5rem);
+  }
+  .topic__toc-inline {
+    margin-top: 1rem;
+  }
+  .topic__prose {
+    margin-top: 0.5rem;
+  }
+  /* The first section heading sits right under the prereq box: no rule-and-gap stack. */
+  .topic__prose > :global(h2:first-child) {
+    margin-top: 1.6em;
+  }
+  .topic__refs {
+    margin-top: 2.4em;
+  }
+  .topic__refs > h2 {
+    margin-top: 0;
+  }
+
+  .topic__footer {
+    min-width: 0;
+    padding-bottom: clamp(3rem, 8vw, 5rem);
+  }
+
+  @media (min-width: 75em) {
+    .topic__grid {
+      grid-template-columns:
+        [rail] minmax(9rem, var(--toc-col))
+        minmax(1.5rem, var(--col-gap))
+        [text] var(--measure)
+        var(--col-gap)
+        [margin] var(--margin-col)
+        [end];
+    }
+    .topic__head {
+      grid-column: text / end;
+      grid-row: 1;
+    }
+    .topic__rail {
+      display: block;
+      grid-column: rail;
+      grid-row: 2;
+    }
+    .topic__rail-inner {
+      position: sticky;
+      top: calc(var(--header-h) + 2rem);
+      max-height: calc(100dvh - var(--header-h) - 4rem);
+      overflow-y: auto;
+      padding-top: 2.25rem;
+      padding-right: 0.25rem;
+      overscroll-behavior: contain;
+    }
+    .topic__body {
+      grid-column: text;
+      grid-row: 2;
+    }
+    .topic__toc-inline {
+      display: none;
+    }
+    .topic__footer {
+      grid-column: text;
+      grid-row: 3;
+    }
+  }
+</style>

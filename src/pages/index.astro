@@ -1,6 +1,235 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getTopics } from '../lib/topics';
+import TopicCard from '../components/site/TopicCard.astro';
+import TagFilter from '../components/site/TagFilter.astro';
+import HeroArm from '../components/site/HeroArm.astro';
+import { site } from '../site.config';
+import { getTopics, allTags, url } from '../lib/topics';
+
 const topics = await getTopics();
+const tags = allTags(topics);
+const published = topics.filter((t) => t.data.status === 'published').length;
 ---
-<BaseLayout><div class="container"><ul>{topics.map((t) => <li>{t.data.title}</li>)}</ul></div></BaseLayout>
+
+<BaseLayout>
+  <section class="hero container" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <p class="eyebrow hero__eyebrow">{site.intro.eyebrow}</p>
+      <h1 id="hero-title" class="hero__title">{site.intro.heading}</h1>
+      <p class="hero__body">{site.intro.body}</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href={url('/path/')}>
+          Start with the learning path <span aria-hidden="true">→</span>
+        </a>
+        <a class="btn btn--quiet" href={url('/about/')}>About me</a>
+      </div>
+      <p class="hero__stats">
+        <span>{topics.length} topics</span>
+        <span aria-hidden="true">·</span>
+        <span>{published} published</span>
+        <span aria-hidden="true">·</span>
+        <span>new ones as they are written</span>
+      </p>
+    </div>
+    <div class="hero__figure">
+      <HeroArm />
+      <p class="hero__figure-note" aria-hidden="true">fig. 0 — a 3-link arm reaching for a goal</p>
+    </div>
+  </section>
+
+  <section class="topics container" aria-labelledby="topics-title">
+    <header class="topics__head">
+      <p class="eyebrow">The series · in learning order</p>
+      <h2 id="topics-title" class="topics__title">Topics</h2>
+      <p class="topics__lede">
+        Each explainer stands on its own, but they build on each other. Numbers follow the suggested reading order;
+        the <a href={url('/path/')}>learning path</a> shows which topics lean on which.
+      </p>
+    </header>
+
+    <TagFilter tags={tags} listId="topic-grid" total={topics.length} />
+
+    <ul class="topics__grid" id="topic-grid" role="list">
+      {
+        topics.map((t) => (
+          <li data-tags={t.data.tags.join(' ')}>
+            <TopicCard topic={t} />
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>
+
+<style>
+  /* ---------- Hero ---------- */
+  .hero {
+    display: grid;
+    gap: 2rem;
+    padding-block: clamp(3rem, 8vw, 6.5rem) clamp(2.5rem, 6vw, 5rem);
+  }
+  .hero__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .hero__eyebrow::before {
+    content: '';
+    width: 2rem;
+    height: 1px;
+    background: var(--accent);
+  }
+  .hero__title {
+    margin-top: 1.1rem;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--step-4);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    max-width: 14em;
+  }
+  .hero__body {
+    margin-top: 1.5rem;
+    font-family: var(--font-serif);
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--ink-2);
+    max-width: 34em;
+    text-wrap: pretty;
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin-top: 2rem;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 2.75rem;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 0.98rem;
+    text-decoration: none;
+    border-radius: var(--radius-s);
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-out);
+  }
+  .btn--primary {
+    padding: 0.7rem 1.15rem;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .btn--primary:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn--primary span {
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .btn--primary:hover span {
+    transform: translateX(3px);
+  }
+  .btn--quiet {
+    padding: 0.7rem 0.2rem;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 0.3em;
+  }
+  .btn--quiet:hover {
+    text-decoration-color: var(--accent);
+  }
+  .hero__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.6rem;
+    margin-top: 2.25rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+  .hero__figure {
+    justify-self: end;
+    width: min(100%, 19rem);
+    margin-top: -0.5rem;
+  }
+  .hero__figure-note {
+    margin-top: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+    text-align: right;
+  }
+
+  @media (min-width: 56em) {
+    .hero {
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      column-gap: clamp(2rem, 5vw, 5rem);
+      align-items: start;
+    }
+    .hero__figure {
+      width: 100%;
+      max-width: 26rem;
+      margin-top: clamp(4rem, 9vw, 8rem); /* asymmetric: sits low beside the heading */
+    }
+  }
+
+  /* ---------- Topics ---------- */
+  .topics {
+    padding-bottom: clamp(4rem, 10vw, 7rem);
+  }
+  .topics__head {
+    padding-top: 2rem;
+    border-top: 1px solid var(--rule);
+    margin-bottom: 1.75rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .topics__title {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--step-3);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .topics__lede {
+    max-width: 36em;
+    font-family: var(--font-serif);
+    font-size: var(--step-0);
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .topics__lede a {
+    color: var(--accent);
+  }
+  .topics__grid {
+    list-style: none;
+    padding: 0;
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+    gap: 1rem;
+  }
+  .topics__grid > li[hidden] {
+    display: none;
+  }
+  @media (min-width: 56em) {
+    .topics__head {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      column-gap: 3rem;
+      align-items: end;
+    }
+    .topics__head .eyebrow {
+      grid-column: 1 / -1;
+    }
+    .topics__lede {
+      justify-self: end;
+    }
+  }
+</style>

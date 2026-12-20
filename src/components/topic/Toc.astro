@@ -1,0 +1,139 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+  /** Add a final "References" entry pointing at #references. */
+  hasReferences?: boolean;
+  /** "rail" = sticky desktop column; "inline" = collapsible box above the body (< 75em). */
+  variant?: 'rail' | 'inline';
+}
+
+const { headings, hasReferences = false, variant = 'rail' } = Astro.props;
+const items = headings
+  .filter((h) => h.depth === 2 || h.depth === 3)
+  .map((h) => ({ depth: h.depth, slug: h.slug, text: h.text }));
+if (hasReferences) items.push({ depth: 2, slug: 'references', text: 'References' });
+
+const list = items;
+---
+
+{
+  list.length > 0 &&
+    (variant === 'rail' ? (
+      <nav class="toc toc--rail" aria-label="Table of contents" data-toc>
+        <p class="toc__title eyebrow" aria-hidden="true">Contents</p>
+        <ol class="toc__list">
+          {list.map((h) => (
+            <li class:list={['toc__item', `toc__item--h${h.depth}`]}>
+              <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    ) : (
+      <details class="toc toc--inline">
+        <summary class="toc__summary">
+          <span class="eyebrow">Contents</span>
+          <span class="toc__count">{list.length} sections</span>
+        </summary>
+        <nav aria-label="Table of contents" data-toc>
+          <ol class="toc__list">
+            {list.map((h) => (
+              <li class:list={['toc__item', `toc__item--h${h.depth}`]}>
+                <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </details>
+    ))
+}
+
+<style>
+  .toc {
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    line-height: 1.35;
+  }
+  .toc__title {
+    margin-bottom: 0.75rem;
+  }
+  .toc__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-left: 1px solid var(--rule);
+  }
+  .toc__item a {
+    display: block;
+    margin-left: -1px;
+    padding: 0.32rem 0 0.32rem 0.9rem;
+    border-left: 2px solid transparent;
+    color: var(--ink-3);
+    text-decoration: none;
+    transition:
+      color var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out);
+  }
+  .toc__item--h3 a {
+    padding-left: 1.7rem;
+    font-size: 0.94em;
+  }
+  .toc__item a:hover {
+    color: var(--ink);
+  }
+  .toc__item a[aria-current='true'] {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* Inline (mobile / tablet) variant */
+  .toc--inline {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+  }
+  .toc__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-m);
+  }
+  .toc__summary::-webkit-details-marker {
+    display: none;
+  }
+  .toc__summary .eyebrow {
+    color: var(--ink-2);
+  }
+  .toc__summary::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.25rem;
+    border-right: 1.5px solid var(--ink-3);
+    border-bottom: 1.5px solid var(--ink-3);
+    transform: translateY(-25%) rotate(45deg);
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .toc--inline[open] .toc__summary::after {
+    transform: translateY(15%) rotate(-135deg);
+  }
+  .toc__count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+  .toc--inline nav {
+    padding: 0 1rem 0.9rem;
+  }
+</style>

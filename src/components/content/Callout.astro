@@ -1,0 +1,102 @@
+---
+/**
+ * <Callout> — a highlighted block in the text column.
+ *   type="info" (teal) · "warning" (amber) · "key-idea" (accent)
+ *
+ *   <Callout type="key-idea" title="The one thing to remember">...</Callout>
+ */
+interface Props {
+  type?: 'info' | 'warning' | 'key-idea';
+  title?: string;
+}
+const { type = 'info', title } = Astro.props;
+const defaultTitle = { info: 'Note', warning: 'Careful', 'key-idea': 'Key idea' }[type];
+const heading = title ?? defaultTitle;
+---
+
+<div class:list={['callout', `callout--${type}`]} role="note" aria-label={heading}>
+  <div class="callout__head">
+    <span class="callout__icon" aria-hidden="true">
+      {
+        type === 'info' && (
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <circle cx="10" cy="10" r="7.6" />
+            <path d="M10 9v5" />
+            <circle cx="10" cy="6.2" r="0.6" fill="currentColor" stroke="none" />
+          </svg>
+        )
+      }
+      {
+        type === 'warning' && (
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 2.8 18 16.6H2Z" />
+            <path d="M10 8v4" />
+            <circle cx="10" cy="14.3" r="0.6" fill="currentColor" stroke="none" />
+          </svg>
+        )
+      }
+      {
+        type === 'key-idea' && (
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 14.5h6M7.8 17h4.4" />
+            <path d="M10 2.6a5.2 5.2 0 0 0-3 9.45c.5.37.8.9.8 1.5V14.5h4.4v-.95c0-.6.3-1.13.8-1.5A5.2 5.2 0 0 0 10 2.6Z" />
+          </svg>
+        )
+      }
+    </span>
+    <span class="callout__title">{heading}</span>
+  </div>
+  <div class="callout__body"><slot /></div>
+</div>
+
+<style>
+  .callout {
+    --c: var(--teal);
+    --c-soft: var(--teal-soft);
+    position: relative;
+    margin-block: 1.8em;
+    padding: 0.95em 1.15em 1em 1.15em;
+    border: 1px solid color-mix(in srgb, var(--c) 28%, var(--rule));
+    border-left: 3px solid var(--c);
+    border-radius: 0 var(--radius-m) var(--radius-m) 0;
+    background: color-mix(in srgb, var(--c-soft) 55%, var(--paper));
+  }
+  .callout--warning {
+    --c: var(--amber);
+    --c-soft: var(--amber-soft);
+  }
+  .callout--key-idea {
+    --c: var(--accent);
+    --c-soft: var(--accent-soft);
+  }
+  .callout__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    color: var(--c);
+    margin-bottom: 0.35em;
+  }
+  .callout__icon {
+    display: inline-flex;
+    flex: none;
+  }
+  .callout__title {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .callout__body {
+    color: var(--ink);
+  }
+  .callout__body > :global(* + *) {
+    margin-top: 0.7em;
+  }
+  .callout--key-idea .callout__body {
+    font-size: 1.04em;
+  }
+  .callout__body :global(a) {
+    color: var(--c);
+  }
+</style>

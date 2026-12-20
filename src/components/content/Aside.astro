@@ -1,0 +1,64 @@
+---
+/**
+ * <Aside> — a margin note. Place it in the source BEFORE the paragraph it annotates.
+ *   >= 75em: floats into the right margin column (global .margin-note rule).
+ *   <  75em: sits inline as a subtle boxed note.
+ *
+ *   <Aside label="Why 1 kHz?">Torque loops run fast because...</Aside>
+ */
+interface Props {
+  /** Optional bold lead-in, e.g. "Note" or "Why 1 kHz?". */
+  label?: string;
+}
+const { label } = Astro.props;
+---
+
+<aside class="margin-note aside">
+  {label && <span class="aside__label">{label}</span>}
+  <slot />
+</aside>
+
+<style>
+  .aside {
+    display: block;
+    padding: 0.7em 0.9em;
+    background: var(--paper-2);
+    border-left: 2px solid var(--rule-strong);
+    border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  }
+  .aside__label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.25em;
+  }
+  .aside :global(p) {
+    margin: 0;
+  }
+  .aside :global(p + p) {
+    margin-top: 0.6em;
+  }
+  .aside :global(a) {
+    color: var(--teal);
+  }
+  .aside :global(code) {
+    font-size: 0.88em;
+  }
+
+  @media (min-width: 75em) {
+    /* In the margin column: no box, just a hairline rule above, aligned with the next paragraph. */
+    .aside {
+      padding: 0.45em 0 0;
+      background: none;
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+      border-radius: 0;
+    }
+    :global(.prose) .aside.margin-note {
+      margin-top: 1.35em;
+    }
+  }
+</style>

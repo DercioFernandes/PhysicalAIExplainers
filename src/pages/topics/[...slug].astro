@@ -1,0 +1,27 @@
+---
+import { getCollection, render } from 'astro:content';
+import TopicLayout from '../../layouts/TopicLayout.astro';
+import Figure from '../../components/content/Figure.astro';
+import Aside from '../../components/content/Aside.astro';
+import Callout from '../../components/content/Callout.astro';
+import InteractiveSlot from '../../components/content/InteractiveSlot.astro';
+import Math from '../../components/content/Math.astro';
+import Ref from '../../components/content/Ref.astro';
+
+export async function getStaticPaths() {
+  // Every topic, hidden ones included, so /topics/kitchen-sink/ is built.
+  const topics = await getCollection('topics');
+  return topics.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+
+// <Ref id> reads this to number citations. Must be set before the MDX renders.
+Astro.locals.references = entry.data.references;
+
+const { Content, headings } = await render(entry);
+---
+
+<TopicLayout entry={entry} headings={headings}>
+  <Content components={{ Figure, Aside, Callout, InteractiveSlot, Math, Ref }} />
+</TopicLayout>

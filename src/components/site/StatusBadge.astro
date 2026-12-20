@@ -1,0 +1,59 @@
+---
+import { statusLabel, type Status } from '../../lib/topics';
+
+interface Props {
+  status: Status;
+  size?: 'sm' | 'md';
+}
+
+const { status, size = 'sm' } = Astro.props;
+---
+
+<span class:list={['status-badge', `status-badge--${status}`, `status-badge--${size}`]}>
+  <span class="status-badge__dot" aria-hidden="true"></span>
+  <span class="visually-hidden">Status: </span>{statusLabel[status]}
+</span>
+
+<style>
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.38em 0.7em 0.36em;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .status-badge--md {
+    font-size: var(--step--1);
+    padding: 0.42em 0.85em 0.4em;
+  }
+  .status-badge__dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  .status-badge--planned {
+    background: var(--paper-3);
+    color: var(--ink-2);
+  }
+  .status-badge--planned .status-badge__dot {
+    background: transparent;
+    border: 1px solid currentColor;
+  }
+  .status-badge--draft {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .status-badge--published {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+</style>

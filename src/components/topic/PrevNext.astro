@@ -1,0 +1,110 @@
+---
+import { getTopics, topicHref, type Topic } from '../../lib/topics';
+
+interface Props {
+  entry: Topic;
+}
+
+const { entry } = Astro.props;
+const topics = await getTopics();
+const i = topics.findIndex((t) => t.id === entry.id);
+const num = (t: Topic) => String(t.data.order).padStart(2, '0');
+
+// Hidden topics (e.g. the kitchen sink) are not in the sequence: offer the start of the series instead.
+const prev = i > 0 ? topics[i - 1] : undefined;
+const next = i === -1 ? topics[0] : i < topics.length - 1 ? topics[i + 1] : undefined;
+const nextLabel = i === -1 ? 'Start the series' : 'Next';
+---
+
+{
+  (prev || next) && (
+    <nav class="prevnext" aria-label="Previous and next topics">
+      {prev ? (
+        <a class="prevnext__card prevnext__card--prev" href={topicHref(prev.id)} rel="prev">
+          <span class="prevnext__dir eyebrow">
+            <span aria-hidden="true">← </span>Previous
+          </span>
+          <span class="prevnext__title">
+            <span class="prevnext__num">{num(prev)}</span> {prev.data.title}
+          </span>
+        </a>
+      ) : (
+        <span class="prevnext__spacer" aria-hidden="true" />
+      )}
+      {next && (
+        <a class="prevnext__card prevnext__card--next" href={topicHref(next.id)} rel="next">
+          <span class="prevnext__dir eyebrow">
+            {nextLabel}
+            <span aria-hidden="true"> →</span>
+          </span>
+          <span class="prevnext__title">
+            <span class="prevnext__num">{num(next)}</span> {next.data.title}
+          </span>
+        </a>
+      )}
+    </nav>
+  )
+}
+
+<style>
+  .prevnext {
+    display: grid;
+    gap: 0.9rem;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 40em) {
+    .prevnext {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .prevnext__spacer {
+    display: none;
+  }
+  @media (min-width: 40em) {
+    .prevnext__spacer {
+      display: block;
+    }
+  }
+  .prevnext__card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1.1rem 1.25rem 1.2rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--paper);
+    transition:
+      border-color var(--dur) var(--ease-out),
+      background-color var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-out);
+  }
+  .prevnext__card:hover {
+    border-color: var(--accent);
+    background: var(--paper-2);
+  }
+  .prevnext__card--next {
+    text-align: right;
+    align-items: flex-end;
+  }
+  .prevnext__dir {
+    color: var(--ink-3);
+  }
+  .prevnext__card:hover .prevnext__dir {
+    color: var(--accent);
+  }
+  .prevnext__title {
+    font-family: var(--font-serif);
+    font-size: var(--step-1);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .prevnext__num {
+    font-family: var(--font-mono);
+    font-size: 0.62em;
+    font-weight: 400;
+    color: var(--ink-3);
+    vertical-align: 0.2em;
+  }
+</style>

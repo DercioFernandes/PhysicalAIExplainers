@@ -1,0 +1,144 @@
+---
+/**
+ * <Ref id="chi2023diffusion" /> — numbered citation. The number is the entry's position in the
+ * topic's frontmatter `references` list (read from Astro.locals.references, set by the topic page).
+ * Hover or focus shows authors, title and year. Unknown ids render a visible [?] and warn at build.
+ */
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+const refs = Astro.locals.references ?? [];
+const index = refs.findIndex((r) => r.id === id);
+const entry = index >= 0 ? refs[index] : undefined;
+
+// Only the first citation of an entry gets id="cite-<id>" (the References back-link target).
+const counts = (Astro.locals.citeCounts ??= {});
+const count = (counts[id] = (counts[id] ?? 0) + 1);
+const citeId = count === 1 ? `cite-${id}` : `cite-${id}-${count}`;
+const tipId = `${citeId}-tip`;
+
+if (!entry) {
+  console.warn(`[Ref] Unknown reference id "${id}" on ${Astro.url.pathname}. Add it to the topic's frontmatter references.`);
+}
+---
+
+{
+  entry ? (
+    <span class="cite">
+      <a class="cite__link" id={citeId} href={`#ref-${id}`} aria-describedby={tipId}>
+        <span class="visually-hidden">Reference </span>[{index + 1}]
+      </a>
+      <span class="cite__tip" id={tipId} role="tooltip">
+        <span class="cite__authors">{entry.authors}</span>
+        <span class="cite__title">{entry.title}</span>
+        {(entry.venue || entry.year) && (
+          <span class="cite__meta">{[entry.venue, entry.year].filter(Boolean).join(' · ')}</span>
+        )}
+      </span>
+    </span>
+  ) : (
+    <span class="cite cite--missing" id={citeId} title={`Unknown reference: ${id}`}>
+      [?]
+    </span>
+  )
+}
+
+<style>
+  .cite {
+    position: relative;
+    display: inline;
+    font-family: var(--font-sans);
+    font-size: 0.68em;
+    line-height: 0;
+    vertical-align: super;
+    white-space: nowrap;
+  }
+  .cite__link {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding-inline: 0.08em;
+    border-radius: 2px;
+  }
+  .cite__link:hover {
+    text-decoration: underline;
+  }
+  .cite__tip {
+    position: absolute;
+    z-index: 20;
+    left: 50%;
+    bottom: calc(100% + 1.1em);
+    width: max-content;
+    max-width: min(20rem, 80vw);
+    transform: translate(-50%, 4px);
+    display: grid;
+    gap: 0.25em;
+    padding: 0.7em 0.85em;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-m);
+    box-shadow: var(--shadow);
+    font-size: var(--step--1);
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-out),
+      visibility 0s linear var(--dur);
+  }
+  .cite:hover .cite__tip,
+  .cite__link:focus-visible + .cite__tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition-delay: 0s;
+  }
+  /* Small screens: the tooltip becomes a card pinned to the bottom of the viewport,
+     so it never runs off the edge (fixed elements add no scroll overflow). */
+  @media (max-width: 47.99em) {
+    .cite__tip {
+      position: fixed;
+      left: var(--gutter);
+      right: var(--gutter);
+      bottom: 1rem;
+      width: auto;
+      max-width: none;
+      transform: translateY(6px);
+    }
+    .cite:hover .cite__tip,
+    .cite__link:focus-visible + .cite__tip {
+      transform: none;
+    }
+  }
+  .cite__authors {
+    color: var(--ink-2);
+    font-size: 0.92em;
+  }
+  .cite__title {
+    font-family: var(--font-serif);
+    font-size: 1.08em;
+    font-style: italic;
+  }
+  .cite__meta {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    color: var(--ink-3);
+  }
+  .cite--missing {
+    color: var(--amber);
+    background: var(--amber-soft);
+    border: 1px dashed var(--amber);
+    padding: 0.1em 0.3em;
+    border-radius: 3px;
+    cursor: help;
+  }
+</style>

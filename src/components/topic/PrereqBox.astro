@@ -1,0 +1,87 @@
+---
+import { getEntry } from 'astro:content';
+import DifficultyPips from '../site/DifficultyPips.astro';
+import { topicHref, type Topic } from '../../lib/topics';
+
+interface Props {
+  entry: Topic;
+}
+
+const { entry } = Astro.props;
+const resolved = await Promise.all(entry.data.prerequisites.map((ref) => getEntry(ref)));
+const prereqs = resolved.filter((t): t is Topic => Boolean(t)).sort((a, b) => a.data.order - b.data.order);
+---
+
+<section class="prereq" aria-labelledby="prereq-title">
+  <h2 id="prereq-title" class="prereq__title eyebrow">Before you read</h2>
+  {
+    prereqs.length > 0 ? (
+      <ul class="prereq__list">
+        {prereqs.map((t) => (
+          <li>
+            <a href={topicHref(t.id)} class="prereq__link">
+              <span class="prereq__num" aria-hidden="true">
+                {String(t.data.order).padStart(2, '0')}
+              </span>
+              <span class="prereq__name">{t.data.title}</span>
+            </a>
+            <DifficultyPips difficulty={t.data.difficulty} size="sm" />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="prereq__none">No prerequisites: a good place to start.</p>
+    )
+  }
+</section>
+
+<style>
+  .prereq {
+    padding: 1rem 1.15rem 1.05rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+    background: var(--paper-2);
+    font-family: var(--font-sans);
+  }
+  .prereq__title {
+    margin: 0;
+  }
+  .prereq__list {
+    margin-top: 0.55rem;
+    padding: 0;
+    list-style: none;
+  }
+  .prereq__list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding-block: 0.4rem;
+  }
+  .prereq__list li + li {
+    border-top: 1px solid var(--rule);
+  }
+  .prereq__link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .prereq__link:hover .prereq__name {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .prereq__num {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+  .prereq__none {
+    margin-top: 0.4rem;
+    color: var(--ink-2);
+    font-size: var(--step--1);
+  }
+</style>

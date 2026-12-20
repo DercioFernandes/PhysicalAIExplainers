@@ -1,0 +1,370 @@
+---
+/**
+ * Build-time SVG of the prerequisite DAG. No client JS.
+ * Columns = longest prerequisite-chain depth (left → right); rows within a column follow `order`.
+ * Hover / keyboard focus on a node highlights its edges and neighbours (generated CSS :has() rules).
+ */
+import { topicHref, statusLabel, difficultyLabel, type Topic } from '../../lib/topics';
+import { buildLearningPath } from './learningPath';
+
+interface Props {
+  topics: Topic[];
+  caption?: string;
+}
+
+const { topics, caption } = Astro.props;
+const nodes = buildLearningPath(topics);
+const byId = new Map(nodes.map((n) => [n.id, n]));
+
+// ---- Geometry (SVG user units) ----
+const PAD = 28;
+const HEAD = 44; // column labels
+const W = 214;
+const H = 84;
+const COLGAP = 104;
+const ROWGAP = 44;
+
+const layerCount = Math.max(0, ...nodes.map((n) => n.layer)) + 1;
+const columns: (typeof nodes)[] = Array.from({ length: layerCount }, () => []);
+for (const n of nodes) columns[n.layer].push(n); // nodes arrive sorted by order
+const maxRows = Math.max(1, ...columns.map((c) => c.length));
+
+const width = PAD * 2 + layerCount * W + (layerCount - 1) * COLGAP;
+const height = PAD * 2 + HEAD + maxRows * H + (maxRows - 1) * ROWGAP;
+
+const pos = new Map<string, { x: number; y: number }>();
+columns.forEach((col, li) => {
+  const offset = ((maxRows - col.length) * (H + ROWGAP)) / 2;
+  col.forEach((n, ri) => {
+    pos.set(n.id, { x: PAD + li * (W + COLGAP), y: PAD + HEAD + offset + ri * (H + ROWGAP) });
+  });
+});
+const colX = (li: number) => PAD + li * (W + COLGAP);
+const cy = (id: string) => pos.get(id)!.y + H / 2;
+
+// ---- Edges ----
+interface Edge { from: string; to: string; d: string }
+const PORT_STEP = 11;
+function portOffset(list: string[], id: string) {
+  const i = list.indexOf(id);
+  return (i - (list.length - 1) / 2) * PORT_STEP;
+}
+// Sort ports by the vertical position of the other end so curves don't cross at the node.
+const outPorts = new Map(nodes.map((n) => [n.id, [...n.dependents].sort((a, b) => cy(a) - cy(b))]));
+const inPorts = new Map(nodes.map((n) => [n.id, [...n.prereqs].sort((a, b) => cy(a) - cy(b))]));
+
+function gapYs(li: number): number[] {
+  const ys = columns[li].map((n) => pos.get(n.id)!.y);
+  if (!ys.length) return [PAD + HEAD + (maxRows * (H + ROWGAP)) / 2];
+  const gaps = [ys[0] - ROWGAP / 2];
+  for (let i = 0; i < ys.length - 1; i++) gaps.push((ys[i] + H + ys[i + 1]) / 2);
+  gaps.push(ys[ys.length - 1] + H + ROWGAP / 2);
+  return gaps;
+}
+
+const edges: Edge[] = [];
+const gapUse = new Map<string, number>(); // spread long edges that share a gap
+for (const n of nodes) {
+  for (const p of n.prereqs) {
+    const a = byId.get(p)!;
+    const s = { x: pos.get(p)!.x + W, y: cy(p) + portOffset(outPorts.get(p)!, n.id) };
+    const t = { x: pos.get(n.id)!.x - 3, y: cy(n.id) + portOffset(inPorts.get(n.id)!, p) };
+    // Points the curve passes through; long edges thread the gaps of intermediate columns.
+    const pts: { x: number; y: number; straightAfter?: boolean }[] = [s];
+    for (let li = a.layer + 1; li < n.layer; li++) {
+      const frac = (li - a.layer) / (n.layer - a.layer);
+      const ideal = s.y + (t.y - s.y) * frac;
+      const gy = gapYs(li).reduce((best, g) => (Math.abs(g - ideal) < Math.abs(best - ideal) ? g : best));
+      const key = `${li}:${gy}`;
+      const used = gapUse.get(key) ?? 0;
+      gapUse.set(key, used + 1);
+      const y = gy + (used === 0 ? 0 : (used % 2 ? -1 : 1) * Math.ceil(used / 2) * 10);
+      pts.push({ x: colX(li) - 6, y, straightAfter: true }, { x: colX(li) + W + 6, y });
+    }
+    pts.push(t);
+    let d = `M${s.x},${s.y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      if (prev.straightAfter) {
+        d += ` L${cur.x},${cur.y}`;
+      } else {
+        const k = (cur.x - prev.x) * 0.5;
+        d += ` C${prev.x + k},${prev.y} ${cur.x - k},${cur.y} ${cur.x},${cur.y}`;
+      }
+    }
+    edges.push({ from: p, to: n.id, d });
+  }
+}
+
+// ---- Labels ----
+function splitTitle(title: string): string[] {
+  if (title.length <= 17 || !title.includes(' ')) return [title];
+  const words = title.split(' ');
+  let best = [title];
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const diff = Math.abs(a.length - b.length);
+    if (diff < bestDiff) { bestDiff = diff; best = [a, b]; }
+  }
+  return best;
+}
+const colLabel = (li: number) => (li === 0 ? 'Start here' : `Step ${li + 1}`);
+
+// ---- Highlight CSS (one rule set per node, no JS) ----
+const sel = (id: string) => `.lp-graph:has(.lp-node[data-id="${id}"]:is(:hover, :focus-visible))`;
+const highlightCss = nodes
+  .map((n) => {
+    const neighbours = [...n.prereqs, ...n.dependents];
+    const rules = [
+      `${sel(n.id)} .lp-edge:is([data-from="${n.id}"], [data-to="${n.id}"]) { stroke: var(--accent) !important; stroke-width: 2.25 !important; opacity: 1 !important; marker-end: url(#lp-arrow-on) !important; }`,
+    ];
+    if (neighbours.length) {
+      rules.push(
+        `${sel(n.id)} .lp-node:is(${neighbours.map((id) => `[data-id="${id}"]`).join(', ')}) { opacity: 1 !important; }`,
+      );
+    }
+    return rules.join('\n');
+  })
+  .join('\n');
+---
+
+<figure class="lp">
+  <div class="lp-scroll">
+    <svg
+      class="lp-graph"
+      viewBox={`0 0 ${width} ${height}`}
+      width={width}
+      height={height}
+      role="group"
+      aria-label="Prerequisite graph: each topic links to the topics that build on it"
+    >
+      <defs>
+        <marker id="lp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+          <path class="lp-arrow" d="M0,0.8 L9.5,5 L0,9.2 Z"></path>
+        </marker>
+        <marker id="lp-arrow-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+          <path class="lp-arrow lp-arrow--on" d="M0,0.8 L9.5,5 L0,9.2 Z"></path>
+        </marker>
+      </defs>
+
+      <g class="lp-cols" aria-hidden="true">
+        {
+          columns.map((_, li) => (
+            <g>
+              <text class="lp-col-label" x={colX(li)} y={PAD + 12}>{colLabel(li)}</text>
+              <line class="lp-col-rule" x1={colX(li)} x2={colX(li) + W} y1={PAD + 22} y2={PAD + 22} />
+            </g>
+          ))
+        }
+      </g>
+
+      <g class="lp-edges" aria-hidden="true">
+        {edges.map((e) => <path class="lp-edge" d={e.d} data-from={e.from} data-to={e.to} marker-end="url(#lp-arrow)" />)}
+      </g>
+
+      <g class="lp-nodes">
+        {
+          nodes.map((n) => {
+            const { x, y } = pos.get(n.id)!;
+            const { title, order, status, difficulty } = n.topic.data;
+            const num = String(order).padStart(2, '0');
+            const lines = splitTitle(title);
+            const needs = n.prereqs.map((id) => byId.get(id)!.topic.data.title);
+            const label = `${num}. ${title}. ${difficultyLabel[difficulty]}, ${statusLabel[status]}.${needs.length ? ` Needs: ${needs.join(', ')}.` : ''}`;
+            return (
+              <a class:list={['lp-node', `lp-node--${status}`]} href={topicHref(n.id)} data-id={n.id} aria-label={label}>
+                <rect class="lp-node__box" x={x} y={y} width={W} height={H} rx="9" />
+                <text class="lp-node__num" x={x + 16} y={y + 25} aria-hidden="true">{num}</text>
+                <text class="lp-node__status" x={x + W - 16} y={y + 25} text-anchor="end" aria-hidden="true">
+                  {statusLabel[status]}
+                </text>
+                <text class="lp-node__title" x={x + 16} y={lines.length > 1 ? y + 49 : y + 59} aria-hidden="true">
+                  {lines.map((line, i) => (
+                    <tspan x={x + 16} dy={i === 0 ? 0 : 21}>{line}</tspan>
+                  ))}
+                </text>
+              </a>
+            );
+          })
+        }
+      </g>
+    </svg>
+  </div>
+  {caption && <figcaption class="lp-caption">{caption}</figcaption>}
+  <div class="lp-legend" aria-hidden="true">
+    <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--planned" x="1" y="1" width="20" height="10" rx="3" /></svg> Planned</span>
+    <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--draft" x="1" y="1" width="20" height="10" rx="3" /></svg> Draft</span>
+    <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--published" x="1" y="1" width="20" height="10" rx="3" /></svg> Published</span>
+    <span><svg width="30" height="12"><path class="lp-edge" d="M1,6 L26,6" marker-end="url(#lp-arrow)" /></svg> prerequisite of</span>
+  </div>
+</figure>
+
+<style is:inline set:html={highlightCss}></style>
+
+<style>
+  .lp {
+    margin: 0;
+  }
+  .lp-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-l);
+    background:
+      radial-gradient(circle, var(--rule) 1px, transparent 1.2px) 0 0 / 22px 22px,
+      var(--paper);
+    padding: 0.5rem;
+  }
+  .lp-graph {
+    width: 100%;
+    min-width: 56rem;
+    height: auto;
+    overflow: visible;
+  }
+  .lp-col-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    fill: var(--ink-3);
+  }
+  .lp-col-rule {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+  .lp-edge {
+    fill: none;
+    stroke: var(--rule-strong);
+    stroke-width: 1.5;
+    transition: stroke var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+  }
+  .lp-arrow {
+    fill: var(--rule-strong);
+  }
+  .lp-arrow--on {
+    fill: var(--accent);
+  }
+  .lp-node {
+    text-decoration: none;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+  .lp-node:focus-visible {
+    outline: none;
+  }
+  .lp-node__box {
+    fill: var(--paper);
+    stroke: var(--rule-strong);
+    stroke-width: 1.5;
+    transition: stroke var(--dur) var(--ease-out), fill var(--dur) var(--ease-out);
+  }
+  .lp-node--planned .lp-node__box {
+    stroke: var(--ink-3);
+    stroke-dasharray: 5 4;
+    fill: var(--paper-2);
+  }
+  .lp-node--draft .lp-node__box {
+    stroke: var(--amber);
+  }
+  .lp-node--published .lp-node__box {
+    stroke: var(--green);
+    stroke-width: 2;
+  }
+  .lp-node__num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    fill: var(--accent);
+  }
+  .lp-node__status {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    fill: var(--ink-3);
+  }
+  .lp-node--draft .lp-node__status {
+    fill: var(--amber);
+  }
+  .lp-node--published .lp-node__status {
+    fill: var(--green);
+  }
+  .lp-node__title {
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    fill: var(--ink);
+  }
+  .lp-node:hover .lp-node__box,
+  .lp-node:focus-visible .lp-node__box {
+    fill: var(--paper);
+    stroke: var(--accent);
+    stroke-dasharray: none;
+    stroke-width: 2;
+  }
+  .lp-node:focus-visible .lp-node__box {
+    stroke: var(--focus);
+    stroke-width: 3;
+  }
+  .lp-node:hover .lp-node__title,
+  .lp-node:focus-visible .lp-node__title {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+  }
+  /* While any node is active, dim everything; generated rules re-light the neighbourhood. */
+  .lp-graph:has(.lp-node:is(:hover, :focus-visible)) .lp-edge {
+    opacity: 0.3;
+  }
+  .lp-graph:has(.lp-node:is(:hover, :focus-visible)) .lp-node:not(:hover, :focus-visible) {
+    opacity: 0.45;
+  }
+
+  .lp-caption,
+  .lp-legend {
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    color: var(--ink-3);
+  }
+  .lp-caption {
+    margin-top: 0.75rem;
+    max-width: var(--measure);
+  }
+  .lp-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+    margin-top: 0.6rem;
+  }
+  .lp-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .lp-legend svg {
+    overflow: visible;
+  }
+  .lp-swatch {
+    fill: var(--paper);
+    stroke-width: 1.5;
+  }
+  .lp-swatch--planned {
+    stroke: var(--ink-3);
+    stroke-dasharray: 3 2;
+    fill: var(--paper-2);
+  }
+  .lp-swatch--draft {
+    stroke: var(--amber);
+  }
+  .lp-swatch--published {
+    stroke: var(--green);
+  }
+
+  /* Small screens: the ordered list below the graph carries the same information. */
+  @media (max-width: 47.99em) {
+    .lp {
+      display: none;
+    }
+  }
+</style>

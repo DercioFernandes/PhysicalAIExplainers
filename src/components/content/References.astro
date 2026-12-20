@@ -1,0 +1,123 @@
+---
+/**
+ * <References items={entry.data.references} /> — the bibliography list.
+ * Renders no heading (the layout adds the "References" h2) and nothing at all when empty.
+ * Each item has id="ref-<id>" (target of <Ref>) and, if cited on the page, a ↩ back-link to the first citation.
+ */
+interface Props {
+  items: ReferenceEntry[];
+}
+const { items = [] } = Astro.props;
+// <Ref> records citations in Astro.locals while the MDX body renders (before this list).
+// Only cited entries get a back-link, so ↩ never points at a missing anchor.
+const cited = Astro.locals.citeCounts ?? {};
+---
+
+{
+  items.length > 0 && (
+    <ol class="refs">
+      {items.map((r) => (
+        <li class="refs__item" id={`ref-${r.id}`}>
+          <span class="refs__authors">{r.authors.replace(/\.$/, '')}.</span>{' '}
+          <span class="refs__title">
+            {r.url ? (
+              <a href={r.url} rel="noopener" target="_blank">
+                {r.title}.
+                <span class="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            ) : (
+              `${r.title}.`
+            )}
+          </span>
+          {(r.venue || r.year) && (
+            <>
+              {' '}
+              <span class="refs__meta">{[r.venue, r.year].filter(Boolean).join(', ')}.</span>
+            </>
+          )}
+          {r.note && (
+            <>
+              {' '}
+              <span class="refs__note">{r.note}</span>
+            </>
+          )}
+          {cited[r.id] && (
+            <>
+              {' '}
+              <a class="refs__back" href={`#cite-${r.id}`} aria-label={`Back to citation of ${r.title}`}>
+                ↩
+              </a>
+            </>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+<style>
+  .refs {
+    list-style: none;
+    counter-reset: ref;
+    padding: 0;
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .refs__item {
+    counter-increment: ref;
+    position: relative;
+    padding-left: 2.6em;
+    scroll-margin-top: calc(var(--header-h) + 1.5rem);
+  }
+  .refs__item + .refs__item {
+    margin-top: 0.75em;
+  }
+  .refs__item::before {
+    content: '[' counter(ref) ']';
+    position: absolute;
+    left: 0;
+    width: 2.1em;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .refs__item:target {
+    background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
+    border-radius: var(--radius-s);
+    outline: 4px solid color-mix(in srgb, var(--accent-soft) 60%, transparent);
+  }
+  .refs__item:target::before {
+    color: var(--accent);
+  }
+  .refs__authors {
+    color: var(--ink);
+  }
+  .refs__title {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 1.06em;
+  }
+  .refs__title a {
+    color: var(--teal);
+  }
+  .refs__meta {
+    font-variant-numeric: oldstyle-nums;
+  }
+  .refs__note {
+    color: var(--ink-3);
+  }
+  .refs__back {
+    color: var(--accent);
+    text-decoration: none;
+    padding-inline: 0.2em;
+    border-radius: 2px;
+  }
+  .refs__back:hover {
+    text-decoration: underline;
+  }
+</style>

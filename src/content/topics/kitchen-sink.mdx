@@ -1,0 +1,253 @@
+---
+title: Kitchen Sink
+subtitle: Every component and typographic element on one page, so the styling can be checked at a glance.
+status: draft
+difficulty: intermediate
+readingTime: 5
+tags: [meta]
+prerequisites: [neural-networks]
+order: 999
+hidden: true
+references:
+  - id: chi2023diffusion
+    authors: Chi, C., Feng, S., Du, Y., Xu, Z., Cousineau, E., Burchfiel, B. and Song, S.
+    title: 'Diffusion Policy: Visuomotor Policy Learning via Action Diffusion'
+    venue: Robotics, Science and Systems (RSS)
+    year: 2023
+    url: https://arxiv.org/abs/2303.04137
+  - id: brohan2023rt2
+    authors: Brohan, A., Brown, N., Carbajal, J., Chebotar, Y., et al.
+    title: 'RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control'
+    venue: Conference on Robot Learning (CoRL)
+    year: 2023
+    url: https://arxiv.org/abs/2307.15818
+  - id: tobin2017domain
+    authors: Tobin, J., Fong, R., Ray, A., Schneider, J., Zaremba, W. and Abbeel, P.
+    title: Domain Randomization for Transferring Deep Neural Networks from Simulation to the Real World
+    venue: IEEE/RSJ IROS
+    year: 2017
+    url: https://arxiv.org/abs/1703.06907
+  - id: ross2011dagger
+    authors: Ross, S., Gordon, G. J. and Bagnell, J. A.
+    title: A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning
+    venue: AISTATS
+    year: 2011
+    url: https://arxiv.org/abs/1011.0686
+    note: The DAgger paper.
+---
+
+import DemoSlider from '../../components/islands/DemoSlider.tsx';
+import HeavyDemo from '../../components/islands/HeavyDemo.tsx';
+
+{/* Kitchen sink: hidden from cards, the learning path and prev/next. Shows every component.
+   Figure, Aside, Callout, InteractiveSlot, Math and Ref are injected by the topic page; islands are imported above. */}
+
+## Typography
+
+A robot policy is a function that maps what the robot observes to what it does next. That sentence hides almost everything interesting: what counts as an observation, how often the function runs, and what happens when the world refuses to look like the training data. This paragraph exists to show the body serif at reading size, with **bold**, *italic*, `inline_code()`, and [a link to the references](#references).
+
+<Aside label="Margin note">Asides sit in the right margin on wide screens and inline as a boxed note on narrow ones. Put them before the paragraph they annotate.</Aside>
+
+Modern visuomotor policies are trained on a few hundred human demonstrations and run at 10 to 50 Hz on a camera stream. Diffusion Policy <Ref id="chi2023diffusion" /> treats the action sequence as a sample from a learned denoising process, while vision-language-action models such as RT-2 <Ref id="brohan2023rt2" /> reuse a web-scale language model and emit actions as tokens. Citations are numbered by their order in the frontmatter, and hovering or focusing one shows the full entry.
+
+### A third-level heading
+
+Lists, both kinds:
+
+- Proprioception: joint angles, velocities and motor currents.
+- Exteroception: RGB and depth cameras, lidar, tactile skins.
+- Task context: a language instruction or a goal image.
+
+1. Collect demonstrations with teleoperation.
+2. Train a policy with behavior cloning.
+3. Deploy, watch it fail in new ways, and collect corrective data, as in DAgger <Ref id="ross2011dagger" />.
+
+> The gap between simulation and reality is not one gap but many: in rendering, in contact dynamics, in latency, and in everything nobody thought to model.
+
+#### A fourth-level heading
+
+A short paragraph under an h4, followed by a horizontal rule.
+
+---
+
+## Math
+
+Inline math with dollar signs: the policy $\pi_\theta(a_t \mid o_t)$ outputs an action given an observation. The same with the component: <Math tex="x_{t+1} = f(x_t, u_t) + w_t" />, where <Math tex="w_t \sim \mathcal{N}(0, \Sigma)" /> is process noise.
+
+Display math with double dollars:
+
+$$
+\mathcal{L}_{\text{BC}}(\theta) = \mathbb{E}_{(o, a) \sim \mathcal{D}} \left[ -\log \pi_\theta(a \mid o) \right]
+$$
+
+<Aside label="Notation">$\epsilon_\theta$ is the noise-prediction network; $k$ indexes denoising steps, not time.</Aside>
+
+And with the component in display mode. This one is long on purpose, so on a phone it scrolls sideways instead of overflowing the page:
+
+<Math display tex={String.raw`A^{k-1}_t = \alpha_k \left( A^k_t - \gamma_k \, \epsilon_\theta\!\left(O_t, A^k_t, k\right) \right) + \sigma_k \, \mathcal{N}(0, I), \qquad k = K, K-1, \dots, 1`} />
+
+## Code
+
+A fenced Python block with syntax highlighting:
+
+```python
+import numpy as np
+
+def rollout(env, policy, horizon: int = 200) -> float:
+    """Run one episode and return the total reward."""
+    obs, _ = env.reset(seed=0)
+    total = 0.0
+    for t in range(horizon):
+        action = policy(obs)                     # pi(a | o)
+        obs, reward, terminated, truncated, _ = env.step(action)
+        total += reward
+        if terminated or truncated:
+            break
+    return total
+```
+
+And a shell block:
+
+```bash
+# Build a ROS 2 workspace and run a node
+colcon build --symlink-install
+source install/setup.bash
+ros2 run demo_nodes_cpp talker
+```
+
+## Tables
+
+| Policy class | Action output | Multimodal actions | Typical rate |
+| --- | --- | --- | --- |
+| MLP behavior cloning | Single action | No | 50-500 Hz |
+| Diffusion Policy | Action chunk | Yes | 10-30 Hz |
+| VLA (e.g. RT-2) | Action tokens | Yes | 1-10 Hz |
+
+## Figures
+
+A text-width figure, sitting inside the reading column:
+
+<Figure label="Figure 1" caption="The sense-plan-act loop. Each arrow is a place where latency and noise enter." id="fig-loop">
+  <svg viewBox="0 0 520 170" role="img" aria-label="Diagram of a loop: sense, then policy, then act, then the world, back to sense">
+    <defs>
+      <marker id="ks-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-3)" />
+      </marker>
+    </defs>
+    <g font-family="var(--font-sans)" font-size="14" text-anchor="middle">
+      <rect x="10" y="50" width="110" height="52" rx="8" fill="var(--paper-2)" stroke="var(--rule-strong)" />
+      <text x="65" y="81" fill="var(--ink)">Sense</text>
+      <rect x="205" y="50" width="110" height="52" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
+      <text x="260" y="81" fill="var(--ink)">Policy π</text>
+      <rect x="400" y="50" width="110" height="52" rx="8" fill="var(--paper-2)" stroke="var(--rule-strong)" />
+      <text x="455" y="81" fill="var(--ink)">Act</text>
+      <text x="260" y="160" fill="var(--ink-3)" font-size="12" font-family="var(--font-mono)">world</text>
+    </g>
+    <g stroke="var(--ink-3)" stroke-width="1.5" fill="none" marker-end="url(#ks-arrow)">
+      <path d="M120 76 H200" />
+      <path d="M315 76 H395" />
+      <path d="M455 102 C455 150, 65 150, 65 106" stroke-dasharray="4 4" />
+    </g>
+  </svg>
+</Figure>
+
+<Aside>Wide figures span the text column plus the margin column on large screens.</Aside>
+
+A wide figure, breaking out into the margin column:
+
+<Figure width="wide" label="Figure 2" caption="Domain randomization: train across many randomized simulators so the real world looks like one more sample." id="fig-dr">
+  <svg viewBox="0 0 860 220" role="img" aria-label="Six randomized simulated scenes on the left feed one policy, which is deployed to a real robot on the right">
+    <g font-family="var(--font-sans)" font-size="13" text-anchor="middle">
+      <g fill="var(--teal-soft)" stroke="var(--teal)">
+        <rect x="20" y="20" width="90" height="70" rx="6" />
+        <rect x="125" y="20" width="90" height="70" rx="6" opacity="0.8" />
+        <rect x="230" y="20" width="90" height="70" rx="6" opacity="0.6" />
+        <rect x="20" y="120" width="90" height="70" rx="6" opacity="0.7" />
+        <rect x="125" y="120" width="90" height="70" rx="6" opacity="0.9" />
+        <rect x="230" y="120" width="90" height="70" rx="6" opacity="0.5" />
+      </g>
+      <g fill="var(--ink-2)" font-size="11" font-family="var(--font-mono)">
+        <text x="65" y="60">sim #1</text>
+        <text x="170" y="60">sim #2</text>
+        <text x="275" y="60">sim #3</text>
+        <text x="65" y="160">sim #4</text>
+        <text x="170" y="160">sim #5</text>
+        <text x="275" y="160">sim #6</text>
+      </g>
+      <rect x="400" y="75" width="140" height="70" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" />
+      <text x="470" y="115" fill="var(--ink)" font-size="15">Policy π</text>
+      <rect x="640" y="60" width="200" height="100" rx="10" fill="var(--paper-2)" stroke="var(--rule-strong)" />
+      <text x="740" y="106" fill="var(--ink)" font-size="15">Real robot</text>
+      <text x="740" y="128" fill="var(--ink-3)" font-size="12">"just another sim"</text>
+    </g>
+    <g stroke="var(--ink-3)" stroke-width="1.5" fill="none">
+      <path d="M330 105 H395" />
+      <path d="M545 110 H635" stroke="var(--accent)" stroke-width="2" />
+    </g>
+    <text x="590" y="100" font-family="var(--font-mono)" font-size="11" fill="var(--accent)" text-anchor="middle">zero-shot</text>
+  </svg>
+</Figure>
+
+Domain randomization <Ref id="tobin2017domain" /> is the classic recipe: if textures, lighting, masses and friction vary enough in training, the policy learns features that survive the trip to hardware.
+
+A full-bleed figure, spanning the whole viewport. Its caption stays aligned to the text column:
+
+<Figure width="full" label="Figure 3" caption="A full-bleed strip: one second of a 50 Hz control signal, with action chunks of 8 steps shaded." id="fig-strip">
+  <svg viewBox="0 0 1600 160" preserveAspectRatio="none" role="img" aria-label="A wavy control signal across the full page width, with alternating shaded chunks" style="height: 160px; background: var(--paper-2)">
+    <g fill="var(--accent-soft)" opacity="0.7">
+      <rect x="0" y="0" width="256" height="160" />
+      <rect x="512" y="0" width="256" height="160" />
+      <rect x="1024" y="0" width="256" height="160" />
+      <rect x="1536" y="0" width="64" height="160" />
+    </g>
+    <path d="M0 80 C 100 20, 200 140, 320 80 S 520 30, 640 80 S 860 140, 960 80 S 1180 20, 1280 80 S 1500 130, 1600 70" fill="none" stroke="var(--teal)" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+    <line x1="0" x2="1600" y1="80" y2="80" stroke="var(--rule-strong)" stroke-dasharray="4 6" vector-effect="non-scaling-stroke" />
+  </svg>
+</Figure>
+
+## Callouts
+
+<Callout type="info">
+  An info callout, for context that helps but is not essential. ROS 2 topics are typed, many-to-many channels; services are request-response.
+</Callout>
+
+<Callout type="warning" title="Watch the units">
+  A warning callout with a custom title. MuJoCo angles are in radians, but many URDF exports and teleop tools speak degrees.
+</Callout>
+
+<Callout type="key-idea">
+  A key-idea callout. A policy that predicts a *chunk* of future actions, rather than one step, is far more robust to the multimodal demonstrations humans actually give.
+</Callout>
+
+## Interactive figures
+
+An empty slot, before the figure exists. This is what every placeholder topic page shows:
+
+<InteractiveSlot title="Empty slot" height={280} caption="The default state: no island passed in yet." />
+
+A light island, hydrated when it scrolls into view (`client:visible`):
+
+<InteractiveSlot title="Frequency of a sine wave" height={300} caption="Drag the slider. Colors come from CSS variables, so the plot follows the theme.">
+  <DemoSlider client:visible />
+</InteractiveSlot>
+
+<Aside label="Try it">On a phone, this one shows the fallback first. The simulation code is fetched only after you press Start.</Aside>
+
+A heavy island: the shell hydrates on view, but the simulation module is fetched only on click. On small screens a fallback is shown first:
+
+<InteractiveSlot title="Damped pendulum (heavy-deps pattern)" width="text" height={340} caption="Template for MuJoCo WASM or ONNX Runtime Web figures: the heavy code loads on demand.">
+  <HeavyDemo client:visible />
+  <div slot="fallback">
+    <svg viewBox="0 0 320 160" role="img" aria-label="Static drawing of a pendulum at an angle" style="width: 100%; max-width: 320px; height: auto">
+      <rect x="140" y="20" width="40" height="3" fill="var(--ink)" />
+      <line x1="160" y1="22" x2="225" y2="120" stroke="var(--ink)" stroke-width="2" />
+      <circle cx="225" cy="120" r="13" fill="var(--accent)" />
+      <path d="M160 22 V130" stroke="var(--rule-strong)" stroke-dasharray="3 4" />
+    </svg>
+    <p>A damped pendulum released from 2.2 rad. On a larger screen this is a live simulation.</p>
+  </div>
+</InteractiveSlot>
+
+## References in context
+
+Citing the same paper twice links back to the first citation: Diffusion Policy <Ref id="chi2023diffusion" /> again. An unknown id shows a warning marker, like this: <Ref id="does-not-exist" />. The list below is generated from the frontmatter.

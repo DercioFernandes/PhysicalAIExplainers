@@ -1,0 +1,144 @@
+---
+import DifficultyPips from '../site/DifficultyPips.astro';
+import StatusBadge from '../site/StatusBadge.astro';
+import { url, type Topic } from '../../lib/topics';
+
+interface Props {
+  entry: Topic;
+}
+
+const { entry } = Astro.props;
+const { title, subtitle, difficulty, status, readingTime, tags, order, hidden, updated } = entry.data;
+const number = String(order).padStart(2, '0');
+const updatedLabel = updated?.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+---
+
+<header class="topic-header">
+  <p class="topic-header__eyebrow eyebrow">
+    <a href={url('/')} class="topic-header__back"><span aria-hidden="true">←</span> Topics</a>
+    <span class="topic-header__sep" aria-hidden="true">/</span>
+    {hidden ? <span>Style guide</span> : <span>Topic {number}</span>}
+  </p>
+
+  <h1 class="topic-header__title">{title}</h1>
+
+  {
+    subtitle ? (
+      <p class="topic-header__subtitle">{subtitle}</p>
+    ) : (
+      <p class="topic-header__subtitle is-empty">Subtitle coming soon</p>
+    )
+  }
+
+  <ul class="topic-header__meta" aria-label="About this explainer">
+    <li><DifficultyPips difficulty={difficulty} size="sm" /></li>
+    <li><StatusBadge status={status} size="sm" /></li>
+    <li class="topic-header__time">{readingTime} min read</li>
+    {
+      updatedLabel && (
+        <li class="topic-header__time">
+          Updated <time datetime={updated!.toISOString().slice(0, 10)}>{updatedLabel}</time>
+        </li>
+      )
+    }
+  </ul>
+
+  {
+    tags.length > 0 && (
+      <ul class="topic-header__tags" aria-label="Tags">
+        {tags.map((tag) => (
+          <li>
+            <a href={`${url('/')}?tag=${encodeURIComponent(tag)}`}>#{tag}</a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</header>
+
+<style>
+  .topic-header {
+    padding-block: clamp(2rem, 6vw, 4.5rem) 0;
+  }
+  .topic-header__eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.6em;
+  }
+  .topic-header__back {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .topic-header__back:hover {
+    text-decoration: underline;
+  }
+  .topic-header__sep {
+    color: var(--rule-strong);
+  }
+  .topic-header__title {
+    margin-top: 0.9rem;
+    font-family: var(--font-serif);
+    font-size: var(--step-4);
+    font-weight: 600;
+    font-optical-sizing: auto;
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .topic-header__subtitle {
+    margin-top: 1rem;
+    max-width: 34em;
+    font-family: var(--font-serif);
+    font-size: var(--step-1);
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .topic-header__subtitle.is-empty {
+    color: var(--ink-3);
+  }
+  .topic-header__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.25rem;
+    margin-top: 1.6rem;
+    padding: 0.85rem 0;
+    list-style: none;
+    border-block: 1px solid var(--rule);
+    font-size: var(--step--1);
+    color: var(--ink-2);
+  }
+  .topic-header__meta li {
+    display: inline-flex;
+    align-items: center;
+  }
+  .topic-header__time {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .topic-header__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    margin-top: 0.8rem;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+  }
+  .topic-header__tags a {
+    color: var(--ink-3);
+    text-decoration: none;
+  }
+  .topic-header__tags a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+</style>

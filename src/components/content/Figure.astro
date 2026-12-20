@@ -1,0 +1,70 @@
+---
+/**
+ * <Figure> — a captioned figure that can break out of the text column.
+ *   width="text" (default) stays in the column, "wide" spans text + margin column,
+ *   "full" spans the viewport. Full-bleed captions stay aligned to the text column.
+ *
+ *   <Figure width="wide" label="Figure 1" caption="The control loop." id="fig-loop">
+ *     <svg>...</svg>
+ *   </Figure>
+ */
+interface Props {
+  width?: 'text' | 'wide' | 'full';
+  caption?: string;
+  /** Short label shown before the caption, e.g. "Figure 1". */
+  label?: string;
+  id?: string;
+  /** Extra classes for the <figure>. */
+  class?: string;
+}
+
+const { width = 'text', caption, label, id, class: className } = Astro.props;
+const hasCaption = Boolean(caption || label || Astro.slots.has('caption'));
+---
+
+<figure id={id} class:list={['figure', `figure--${width}`, width !== 'text' && `l-${width}`, className]}>
+  <div class="figure__body"><slot /></div>
+  {
+    hasCaption && (
+      <figcaption class="figure__caption">
+        {label && <span class="figure__label">{label}</span>}
+        {caption}
+        <slot name="caption" />
+      </figcaption>
+    )
+  }
+</figure>
+
+<style>
+  .figure {
+    margin-block: 2em;
+  }
+  .figure__body > :global(svg),
+  .figure__body > :global(img),
+  .figure__body > :global(canvas),
+  .figure__body > :global(video) {
+    width: 100%;
+    height: auto;
+  }
+  .figure__caption {
+    margin-top: 0.75em;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    line-height: 1.5;
+    color: var(--ink-2);
+    text-wrap: pretty;
+    max-width: var(--measure);
+  }
+  .figure__label {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    margin-right: 0.6em;
+  }
+  /* Full-bleed: content spans the viewport, caption sits back on the text column. */
+  .figure--full .figure__caption {
+    width: min(var(--measure), 100% - 2 * var(--gutter));
+    margin-inline: auto;
+  }
+</style>

@@ -1,0 +1,212 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
+import { url } from '../lib/topics';
+---
+
+<BaseLayout title="About" description={`About ${site.author} and ${site.title}.`}>
+  <div class="container about">
+    <header class="about-head">
+      <p class="eyebrow">About</p>
+      <h1 class="about-title">Hi, I’m {site.author}.</h1>
+    </header>
+
+    <div class="about-grid">
+      <div class="prose about-prose">
+        <p class="placeholder-flag"><span>Placeholder copy</span> Edit this page in <code>src/pages/about.astro</code>.</p>
+        <p>
+          I’m a Physical AI engineer. I work on the part of robotics where learned models meet real hardware:
+          training policies in simulation, getting them to survive contact with the real world, and wiring them into
+          robot software stacks. Replace this paragraph with your own background, current role and what you’re
+          working on.
+        </p>
+        <h2>What this series is</h2>
+        <p>
+          <em>{site.title}</em> is a set of long-form, interactive explainers on robotics and robot learning, from
+          ROS 2 and neural networks up to diffusion policies, vision-language-action models and world models. Each one
+          tries to build intuition first: figures you can drag, simulations you can perturb, and just enough math to
+          make the ideas precise. They are written in the spirit of Distill and Bartosz Ciechanowski’s essays.
+        </p>
+        <p>
+          Start with the <a href={url('/path/')}>learning path</a> if you’re new, or jump to any topic from
+          the <a href={url('/')}>home page</a>.
+        </p>
+      </div>
+
+      <aside class="about-links" aria-labelledby="elsewhere-title">
+        <h2 id="elsewhere-title" class="eyebrow">Elsewhere</h2>
+        <a class="sim-card" href={site.links.simDemo} rel="noopener">
+          <span class="sim-card__kicker">Live demo</span>
+          <span class="sim-card__title">Robot sim demo <span aria-hidden="true">↗</span></span>
+          <span class="sim-card__desc">
+            A separate project: a simulated robot you can drive in the browser.
+          </span>
+          <span class="sim-card__url">Placeholder URL · set links.simDemo in src/site.config.ts</span>
+          <svg class="sim-card__art" viewBox="0 0 120 60" aria-hidden="true" focusable="false">
+            <path d="M6 50 C 30 52, 44 20, 64 22 S 96 44, 114 10" />
+            <circle cx="6" cy="50" r="2.5" />
+            <circle cx="64" cy="22" r="2.5" />
+            <circle cx="114" cy="10" r="3.5" />
+          </svg>
+        </a>
+        <a class="gh-link" href={site.links.github} rel="noopener me">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path
+              fill="currentColor"
+              d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"
+            ></path>
+          </svg>
+          <span>GitHub <span class="gh-link__handle">@DercioFernandes</span></span>
+        </a>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .about {
+    padding-bottom: clamp(4rem, 10vw, 7rem);
+  }
+  .about-head {
+    padding-block: clamp(3rem, 7vw, 5.5rem) clamp(1.5rem, 3vw, 2.5rem);
+    display: grid;
+    gap: 1rem;
+  }
+  .about-title {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--step-4);
+    line-height: 1.03;
+    letter-spacing: -0.025em;
+  }
+  .about-grid {
+    display: grid;
+    gap: 3rem;
+  }
+  .placeholder-flag {
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    color: var(--ink-3);
+  }
+  .placeholder-flag span {
+    display: inline-block;
+    margin-right: 0.5em;
+    padding: 0.15em 0.55em;
+    border-radius: var(--radius-s);
+    background: var(--amber-soft);
+    color: var(--amber);
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .about-links {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+  }
+  .sim-card {
+    position: relative;
+    display: grid;
+    gap: 0.45rem;
+    padding: 1.4rem 1.4rem 1.25rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-l);
+    background: var(--paper-2);
+    color: var(--ink);
+    text-decoration: none;
+    overflow: hidden;
+    transition:
+      border-color var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out);
+  }
+  .sim-card:hover,
+  .sim-card:focus-visible {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+  .sim-card:focus-visible {
+    border-radius: var(--radius-l);
+  }
+  .sim-card__kicker {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sim-card__title {
+    font-family: var(--font-serif);
+    font-size: var(--step-2);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .sim-card__desc {
+    color: var(--ink-2);
+    max-width: 22em;
+  }
+  .sim-card__url {
+    margin-top: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+  .sim-card__art {
+    width: 7.5rem;
+    justify-self: end;
+    margin-top: 0.5rem;
+  }
+  .sim-card__art path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.4;
+    stroke-dasharray: 2 4;
+    stroke-linecap: round;
+  }
+  .sim-card__art circle {
+    fill: var(--accent);
+  }
+  .gh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 500;
+    transition: border-color var(--dur) var(--ease-out);
+  }
+  .gh-link:hover {
+    border-color: var(--rule-strong);
+  }
+  .gh-link__handle {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    font-weight: 400;
+    color: var(--ink-3);
+    margin-left: 0.3em;
+  }
+  @media (min-width: 60em) {
+    .about-grid {
+      grid-template-columns: minmax(0, var(--measure)) minmax(16rem, 20rem);
+      column-gap: clamp(3rem, 6vw, 6rem);
+      justify-content: start;
+    }
+    .about-links {
+      position: sticky;
+      top: calc(var(--header-h) + 2rem);
+      padding-top: 0.3rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sim-card:hover,
+    .sim-card:focus-visible {
+      transform: none;
+    }
+  }
+</style>

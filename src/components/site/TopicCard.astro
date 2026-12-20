@@ -1,0 +1,170 @@
+---
+import StatusBadge from './StatusBadge.astro';
+import DifficultyPips from './DifficultyPips.astro';
+import { topicHref, type Topic } from '../../lib/topics';
+
+interface Props {
+  topic: Topic;
+  /** Heading level for the title inside the card (default 3). */
+  headingLevel?: 2 | 3 | 4;
+}
+
+const { topic, headingLevel = 3 } = Astro.props;
+const { title, subtitle, status, difficulty, readingTime, tags, order } = topic.data;
+const num = String(order).padStart(2, '0');
+const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
+---
+
+<a class:list={['topic-card', `topic-card--${status}`]} href={topicHref(topic.id)}>
+  <div class="topic-card__top">
+    <span class="topic-card__num" aria-hidden="true">{num}</span>
+    <StatusBadge status={status} />
+  </div>
+  <Heading class="topic-card__title"><span class="visually-hidden">{num}. </span>{title}</Heading>
+  {
+    subtitle ? (
+      <p class="topic-card__subtitle">{subtitle}</p>
+    ) : (
+      <p class="topic-card__subtitle topic-card__subtitle--empty">Subtitle coming soon</p>
+    )
+  }
+  <div class="topic-card__meta">
+    <DifficultyPips difficulty={difficulty} />
+    <span class="topic-card__time"><span aria-hidden="true">~</span><span class="visually-hidden">About </span>{readingTime} min read</span>
+  </div>
+  {
+    tags.length > 0 && (
+      <p class="topic-card__tags">
+        <span class="visually-hidden">Tags: </span>
+        {tags.map((tag, i) => (
+          <span class="topic-card__tag">#{tag}{i < tags.length - 1 && <span class="visually-hidden">,</span>}</span>
+        ))}
+      </p>
+    )
+  }
+</a>
+
+<style>
+  .topic-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    height: 100%;
+    padding: 1.25rem 1.3rem 1.15rem;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+    color: var(--ink);
+    text-decoration: none;
+    transition:
+      transform var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out);
+  }
+  /* Notebook corner tick */
+  .topic-card::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 1.3rem;
+    width: 1.6rem;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    transform: scaleX(0.5);
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .topic-card--planned {
+    background: color-mix(in srgb, var(--paper-2) 55%, var(--paper));
+  }
+  .topic-card--planned::before {
+    background: var(--rule-strong);
+  }
+  .topic-card:hover,
+  .topic-card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--rule-strong);
+    box-shadow: var(--shadow);
+  }
+  .topic-card:hover::before,
+  .topic-card:focus-visible::before {
+    transform: scaleX(1);
+    background: var(--accent);
+  }
+  .topic-card:focus-visible {
+    outline-offset: 2px;
+    border-radius: var(--radius-m);
+  }
+
+  .topic-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .topic-card__num {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--accent);
+    letter-spacing: 0.04em;
+  }
+  .topic-card__title {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-size: var(--step-2);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    margin-top: 0.35rem;
+    text-wrap: balance;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.16em;
+    transition: text-decoration-color var(--dur) var(--ease-out);
+  }
+  .topic-card:hover .topic-card__title,
+  .topic-card:focus-visible .topic-card__title {
+    text-decoration-color: var(--accent);
+  }
+  .topic-card__subtitle {
+    font-family: var(--font-serif);
+    font-size: var(--step-0);
+    line-height: 1.4;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .topic-card__subtitle--empty {
+    font-style: italic;
+    color: var(--ink-3);
+  }
+  .topic-card__meta {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--rule);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+  }
+  .topic-card__time {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+  .topic-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--ink-3);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .topic-card:hover,
+    .topic-card:focus-visible {
+      transform: none;
+    }
+  }
+</style>
