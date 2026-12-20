@@ -23,11 +23,11 @@ function readColors(el: Element) {
   const cs = getComputedStyle(el);
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
   return {
-    ink: v('--ink', '#1c1a17'),
-    ink3: v('--ink-3', '#6a6458'),
-    rule: v('--rule', '#d8d0c0'),
-    accent: v('--accent', '#b8400e'),
-    teal: v('--teal', '#0d5c70'),
+    ink: v('--ink', '#022b3a'),
+    ink3: v('--ink-3', '#3f5e69'),
+    rule: v('--rule', '#d2e1f4'),
+    accent: v('--accent', '#1f7a8c'),
+    teal: v('--teal', '#022b3a'),
   };
 }
 

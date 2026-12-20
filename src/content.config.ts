@@ -27,6 +27,8 @@ const topics = defineCollection({
     tags: z.array(z.string()).default([]),
     /** Other topics (by file name, without extension) a reader should know first. */
     prerequisites: z.array(reference('topics')).default([]),
+    /** Which part of the series: 'math' = Math foundations (read first), 'main' = robotics & robot learning. */
+    track: z.enum(['math', 'main']).default('main'),
     /** Position in the suggested learning order (1 = first). */
     order: z.number(),
     references: z.array(referenceSchema).default([]),

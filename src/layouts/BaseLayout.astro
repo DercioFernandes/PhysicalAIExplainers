@@ -45,8 +45,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="twitter:description" content={description} />
     <!-- TODO: add og:image / twitter:image (1200x630) once there is artwork. -->
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#191714" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <!-- Theme: set before first paint to avoid a flash. Stored choice wins, else OS preference. -->
     <script is:inline>
@@ -55,7 +55,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         try { t = localStorage.getItem('theme'); } catch {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
-        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', t === 'dark' ? '#191714' : '#f7f4ee'));
+        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', t === 'dark' ? '#0a0a0a' : '#ffffff'));
       })();
     </script>
     <slot name="head" />

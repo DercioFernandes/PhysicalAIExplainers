@@ -9,6 +9,20 @@ import { getTopics, allTags, url } from '../lib/topics';
 const topics = await getTopics();
 const tags = allTags(topics);
 const published = topics.filter((t) => t.data.status === 'published').length;
+const tracks = [
+  {
+    id: 'math',
+    title: 'Math foundations',
+    lede: 'The math every later topic leans on, explained for people who think they are bad at math.',
+    topics: topics.filter((t) => t.data.track === 'math'),
+  },
+  {
+    id: 'main',
+    title: 'Robotics & robot learning',
+    lede: 'From robot software and neural networks to policies, foundation models and the sim-to-real gap.',
+    topics: topics.filter((t) => t.data.track === 'main'),
+  },
+].filter((t) => t.topics.length > 0);
 ---
 
 <BaseLayout>
@@ -49,15 +63,26 @@ const published = topics.filter((t) => t.data.status === 'published').length;
 
     <TagFilter tags={tags} listId="topic-grid" total={topics.length} />
 
-    <ul class="topics__grid" id="topic-grid" role="list">
+    <div id="topic-grid" class="tracks">
       {
-        topics.map((t) => (
-          <li data-tags={t.data.tags.join(' ')}>
-            <TopicCard topic={t} />
-          </li>
+        tracks.map((track, i) => (
+          <section class="track" aria-labelledby={`track-${track.id}`}>
+            <header class="track__head">
+              <p class="eyebrow track__stage">Stage {i + 1}</p>
+              <h3 id={`track-${track.id}`} class="track__title">{track.title}</h3>
+              <p class="track__lede">{track.lede}</p>
+            </header>
+            <ul class="topics__grid" role="list">
+              {track.topics.map((t) => (
+                <li data-tags={t.data.tags.join(' ')}>
+                  <TopicCard topic={t} headingLevel={4} />
+                </li>
+              ))}
+            </ul>
+          </section>
         ))
       }
-    </ul>
+    </div>
 
     <aside class="topics__cta" aria-label="Where to start">
       <p class="topics__cta-text">
@@ -218,10 +243,41 @@ const published = topics.filter((t) => t.data.status === 'published').length;
   .topics__lede a {
     color: var(--accent);
   }
+  .tracks {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 3.5rem);
+    margin-top: 1.5rem;
+  }
+  /* A stage with every card filtered out disappears. */
+  .track:not(:has(li:not([hidden]))) {
+    display: none;
+  }
+  .track__head {
+    display: grid;
+    gap: 0.3rem;
+    padding-top: 1rem;
+    border-top: 2px solid var(--accent);
+    max-width: 46rem;
+  }
+  .track__stage {
+    color: var(--accent);
+  }
+  .track__title {
+    font-family: var(--font-serif);
+    font-size: var(--step-2);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+  .track__lede {
+    font-family: var(--font-serif);
+    color: var(--ink-2);
+    font-size: var(--step-0);
+  }
   .topics__grid {
     list-style: none;
     padding: 0;
-    margin-top: 1.5rem;
+    margin-top: 1.25rem;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
     gap: 1rem;

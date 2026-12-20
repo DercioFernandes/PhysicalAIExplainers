@@ -24,7 +24,7 @@ const totalMinutes = topics.reduce((sum, t) => sum + t.data.readingTime, 0);
         <p>
           Read the graph left to right. Topics in the first column need nothing else; every arrow points from a
           prerequisite to a topic that builds on it, and each column is one step deeper than the longest chain
-          before it.
+          before it.{' '}
           <span class="wide-note">Hover or tab through a topic to light up what it depends on and what it unlocks.</span>
           <span class="narrow-note">On a small screen the graph is folded into the reading order below.</span>
         </p>

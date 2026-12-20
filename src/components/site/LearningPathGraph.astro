@@ -138,6 +138,7 @@ const highlightCss = nodes
       viewBox={`0 0 ${width} ${height}`}
       width={width}
       height={height}
+      style={`min-width: ${Math.round(width * 0.85)}px`}
       role="group"
       aria-label="Prerequisite graph: each topic links to the topics that build on it"
     >
@@ -173,9 +174,9 @@ const highlightCss = nodes
             const num = String(order).padStart(2, '0');
             const lines = splitTitle(title);
             const needs = n.prereqs.map((id) => byId.get(id)!.topic.data.title);
-            const label = `${num}. ${title}. ${difficultyLabel[difficulty]}, ${statusLabel[status]}.${needs.length ? ` Needs: ${needs.join(', ')}.` : ''}`;
+            const label = `${num}. ${title}${n.topic.data.track === 'math' ? ' (math foundations)' : ''}. ${difficultyLabel[difficulty]}, ${statusLabel[status]}.${needs.length ? ` Needs: ${needs.join(', ')}.` : ''}`;
             return (
-              <a class:list={['lp-node', `lp-node--${status}`]} href={topicHref(n.id)} data-id={n.id} aria-label={label}>
+              <a class:list={['lp-node', `lp-node--${status}`, n.topic.data.track === 'math' && 'lp-node--math']} href={topicHref(n.id)} data-id={n.id} aria-label={label}>
                 <rect class="lp-node__box" x={x} y={y} width={W} height={H} rx="9" />
                 <text class="lp-node__num" x={x + 16} y={y + 25} aria-hidden="true">{num}</text>
                 <text class="lp-node__status" x={x + W - 16} y={y + 25} text-anchor="end" aria-hidden="true">
@@ -195,6 +196,7 @@ const highlightCss = nodes
   </div>
   {caption && <figcaption class="lp-caption">{caption}</figcaption>}
   <div class="lp-legend" aria-hidden="true">
+    <span><svg width="22" height="12"><rect x="1" y="1" width="20" height="10" rx="3" style="fill: var(--accent-soft); stroke: var(--accent)" /></svg> Math foundations</span>
     <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--planned" x="1" y="1" width="20" height="10" rx="3" /></svg> Planned</span>
     <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--draft" x="1" y="1" width="20" height="10" rx="3" /></svg> Draft</span>
     <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--published" x="1" y="1" width="20" height="10" rx="3" /></svg> Published</span>
@@ -220,7 +222,8 @@ const highlightCss = nodes
   }
   .lp-graph {
     width: 100%;
-    min-width: 56rem;
+    /* min-width is set inline from the graph's natural size, so text never shrinks below ~85%;
+       wider graphs scroll inside .lp-scroll instead. */
     height: auto;
     overflow: visible;
   }
@@ -259,6 +262,14 @@ const highlightCss = nodes
     stroke: var(--rule-strong);
     stroke-width: 1.5;
     transition: stroke var(--dur) var(--ease-out), fill var(--dur) var(--ease-out);
+  }
+  /* Math foundations: tinted fill and a solid accent stripe so the first stage reads as one group. */
+  .lp-node--math .lp-node__box {
+    fill: var(--accent-soft) !important;
+  }
+  .lp-node--math .lp-node__num {
+    fill: var(--ink) !important;
+    font-weight: 600;
   }
   .lp-node--planned .lp-node__box {
     stroke: var(--ink-3);

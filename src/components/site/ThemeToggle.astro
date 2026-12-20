@@ -20,7 +20,7 @@
     btn?.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     // Keep the mobile browser bar in step with the in-page theme.
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
-      m.setAttribute('content', dark ? '#191714' : '#f7f4ee');
+      m.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
     });
   };
   sync();

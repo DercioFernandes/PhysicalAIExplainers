@@ -13,17 +13,22 @@ import { url } from '../lib/topics';
 
     <div class="about-grid">
       <div class="prose about-prose">
-        <p class="placeholder-flag"><span>Placeholder copy</span> Edit this page in <code>src/pages/about.astro</code>.</p>
         <p>
-          I’m a Physical AI engineer. I work on the part of robotics where learned models meet real hardware:
-          training policies in simulation, getting them to survive contact with the real world, and wiring them into
-          robot software stacks. Replace this paragraph with your own background, current role and what you’re
-          working on.
+          I’m an AI Engineer focused on Physical AI: building systems that perceive, reason and act in the real
+          world. At Datamentors I work across the robotics stack, from teleoperation rigs in MuJoCo and Isaac Sim, to
+          training RL and imitation-learning policies in Isaac Lab, to fine-tuning vision-language-action models such
+          as NVIDIA GR00T and π0.5 and deploying them on physical robots.
+        </p>
+        <p>
+          My path started in interactive media and XR, which is where I picked up my obsession with how humans and
+          machines share a space. I studied Software Engineering at VIA University in Denmark, with electives in machine
+          learning, deep learning and XR. These days I care most about embodied AI, VLA policies for manipulation and
+          closing the gap between simulation and real hardware.
         </p>
         <h2>What this series is</h2>
         <p>
           <em>{site.title}</em> is a set of long-form, interactive explainers on robotics and robot learning, from
-          ROS 2 and neural networks up to diffusion policies, vision-language-action models and world models. Each one
+          the math foundations and ROS 2 up to diffusion policies, vision-language-action models and world models. Each one
           tries to build intuition first: figures you can drag, simulations you can perturb, and just enough math to
           make the ideas precise. They are written in the spirit of Distill and Bartosz Ciechanowski’s essays.
         </p>
@@ -48,6 +53,13 @@ import { url } from '../lib/topics';
             <circle cx="64" cy="22" r="2.5" />
             <circle cx="114" cy="10" r="3.5" />
           </svg>
+        </a>
+        <a class="gh-link" href={site.links.portfolio} rel="noopener me">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+            <path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5s-1.3 6.7-3.9 9.5c-2.6-2.8-3.9-6-3.9-9.5s1.3-6.7 3.9-9.5Z" fill="none" stroke="currentColor" stroke-width="1.6"></path>
+          </svg>
+          <span>Portfolio <span class="gh-link__handle">derciofernandes.vercel.app</span></span>
         </a>
         <a class="gh-link" href={site.links.github} rel="noopener me">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">

@@ -1,6 +1,6 @@
 /* Design tokens. Light is the default; dark applies via [data-theme="dark"] on <html>.
-   Palette: warm "lab notebook" paper, near-black ink, one signal accent (orange-red)
-   and a cool secondary (deep teal) for figures and links-in-figures. */
+   Owner palette: navy #022B3A, teal #1F7A8C, sky #BFDBF7, mist #E1E5F2, white;
+   dark adds black #0A0A0A and graphite #221B1B. */
 
 :root {
   /* Type */
@@ -32,56 +32,59 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 180ms;
 
-  /* Color: light */
-  --paper: #f7f4ee;
-  --paper-2: #efe9de;        /* raised / inset surfaces */
-  --paper-3: #e6dfd1;
-  --ink: #1c1a17;
-  --ink-2: #48433b;          /* secondary text */
-  --ink-3: #6a6458;          /* tertiary text, AA on paper */
-  --rule: #d8d0c0;
-  --rule-strong: #b9ae99;
+  /* Color: light. Palette: #022B3A navy, #1F7A8C teal, #BFDBF7 sky, #E1E5F2 mist, #FFFFFF.
+     In-between shades are mixes of those; all text pairs checked for WCAG AA. */
+  --paper: #ffffff;
+  --paper-2: #f3f5fa;        /* raised / inset surfaces: mist 40% + white */
+  --paper-3: #e1e5f2;        /* mist */
+  --ink: #022b3a;            /* navy */
+  --ink-2: #30515d;          /* secondary text (navy 82%) */
+  --ink-3: #3f5e69;          /* tertiary text (navy 76%), AA on paper-2 and mist */
+  --rule: #d2e1f4;           /* sky + mist */
+  --rule-strong: #a1c7cf;    /* teal 42% */
 
-  --accent: #b8400e;         /* signal orange-red, AA on paper */
+  --accent: #1f7a8c;         /* teal, AA on paper and paper-2 */
   --accent-ink: #ffffff;
-  --accent-soft: #f6dccd;
-  --teal: #0d5c70;
-  --teal-soft: #d3e7ea;
-  --amber: #8a5a00;
-  --amber-soft: #f4e3bf;
-  --green: #2f6b2f;
-  --green-soft: #d9ead3;
+  --accent-soft: #bfdbf7;    /* sky */
+  --teal: #022b3a;           /* secondary role: navy */
+  --teal-soft: #e1e5f2;
+  --amber: #022b3a;          /* "draft" / warning role: navy on sky */
+  --amber-soft: #bfdbf7;
+  --green: #022b3a;          /* "published" role: navy on teal tint */
+  --green-soft: #c7dee2;
 
-  --focus: #0d5c70;
-  --shadow: 0 1px 2px rgb(40 30 10 / 0.06), 0 6px 24px -8px rgb(40 30 10 / 0.12);
-  --selection: #f3cdb6;
+  --focus: #1f7a8c;
+  --shadow: 0 1px 2px rgb(2 43 58 / 0.06), 0 6px 24px -8px rgb(2 43 58 / 0.14);
+  --selection: #bfdbf7;
 
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #191714;
-  --paper-2: #221f1b;
-  --paper-3: #2c2823;
-  --ink: #ece5d8;
-  --ink-2: #c4bbab;
-  --ink-3: #9b9282;
-  --rule: #38332c;
-  --rule-strong: #554d42;
+  /* Palette: #0A0A0A black, #221B1B warm graphite, #022B3A navy, #1F7A8C teal, #FFFFFF.
+     Text tints are white mixed with teal; all text pairs checked for WCAG AA. */
+  --paper: #0a0a0a;
+  --paper-2: #221b1b;        /* raised surfaces */
+  --paper-3: #152127;        /* graphite + navy */
+  --ink: #ffffff;
+  --ink-2: #bcd7dd;          /* white 70% + teal */
+  --ink-3: #8bbac3;          /* white 48% + teal */
+  --rule: #2a2626;
+  --rule-strong: #15424b;    /* teal 50% on black */
 
-  --accent: #f08550;
-  --accent-ink: #1a1410;
-  --accent-soft: #3d2618;
-  --teal: #6cc0d2;
-  --teal-soft: #17313a;
-  --amber: #e6b65a;
-  --amber-soft: #352a14;
-  --green: #8cc98a;
-  --green-soft: #1d3020;
+  --accent: #74adb8;         /* teal lifted toward white so text passes AA */
+  --accent-ink: #0a0a0a;
+  --accent-soft: #022b3a;    /* navy */
+  --teal: #bcd7dd;
+  --teal-soft: #022b3a;
+  --amber: #74adb8;          /* "draft" / warning role */
+  --amber-soft: #022b3a;
+  --green: #ffffff;          /* "published" role: white on teal */
+  --green-soft: #1f7a8c;
 
-  --focus: #6cc0d2;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 28px -10px rgb(0 0 0 / 0.6);
-  --selection: #5a3420;
+  --focus: #74adb8;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 28px -10px rgb(0 0 0 / 0.7);
+  --selection: #1f7a8c;
 
   color-scheme: dark;
 }

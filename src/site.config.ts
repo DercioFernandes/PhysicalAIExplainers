@@ -7,12 +7,13 @@ export const site = {
     'A series of interactive, Distill-style explainers on robotics and robot learning: ROS 2, neural networks, reinforcement and imitation learning, diffusion policies, VLAs, world models and the sim-to-real gap.',
   // Landing-page intro. Placeholder: replace with your own words.
   intro: {
-    eyebrow: 'An explainer series by Dercio Fernandes',
+    eyebrow: 'An explainer series by Dercio Fernandes · AI Engineer, Physical AI',
     heading: 'How robots learn, explained with things you can poke at.',
-    body: 'I build Physical AI systems: policies that take pixels and language in and put joint torques out. This series explains the ideas behind them, one topic at a time, with figures you can play with instead of just read. Placeholder text: edit me in src/site.config.ts.',
+    body: 'I teach robots to perceive, reason and act: teleoperation, RL and imitation-learning policies, and fine-tuned VLAs running on real hardware. This series explains the ideas behind that work, starting from the math, one topic at a time, with figures you can play with instead of just read.',
   },
   links: {
     github: 'https://github.com/DercioFernandes',
+    portfolio: 'https://derciofernandes.vercel.app/',
     // Placeholder: link to your separate robot sim demo project.
     simDemo: 'https://example.com/robot-sim-demo',
   },
