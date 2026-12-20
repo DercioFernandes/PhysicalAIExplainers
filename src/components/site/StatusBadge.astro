@@ -18,20 +18,18 @@ const { status, size = 'sm' } = Astro.props;
   .status-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.4em;
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
+    gap: 0.45em;
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    font-weight: 600;
     line-height: 1;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 0.38em 0.7em 0.36em;
-    border-radius: 999px;
-    border: 1px solid transparent;
+    padding: 0.42em 0.8em 0.44em 0.7em;
+    border-radius: var(--radius-pill);
     white-space: nowrap;
   }
   .status-badge--md {
-    font-size: var(--step--1);
-    padding: 0.42em 0.85em 0.4em;
+    font-size: var(--step-0);
+    padding: 0.45em 0.95em 0.47em 0.8em;
   }
   .status-badge__dot {
     width: 0.5em;
@@ -46,7 +44,7 @@ const { status, size = 'sm' } = Astro.props;
   }
   .status-badge--planned .status-badge__dot {
     background: transparent;
-    border: 1px solid currentColor;
+    box-shadow: inset 0 0 0 1.5px currentColor;
   }
   .status-badge--draft {
     background: var(--amber-soft);

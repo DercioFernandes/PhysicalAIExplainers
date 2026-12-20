@@ -11,8 +11,13 @@
  *     so the big chunk downloads only when the reader asks for it. See islands/HeavyDemo.tsx.
  *   - `client:only="react"` skips SSR (needed for code that touches window/WebGL at import time).
  *
+ * LOOK
+ *   A large rounded canvas (--surface-canvas, soft shadow, no borders) with a small sentence-case
+ *   title. Slots with an island show a gentle "Try it" hint that fades once the reader touches,
+ *   clicks or keys into the figure (static under reduced motion).
+ *
  * STATES
- *   - Empty (no default slot): an "Interactive figure coming soon" placeholder.
+ *   - Empty (no default slot): a calm "Interactive figure coming soon" placeholder.
  *   - Loading: a spinner overlay shows while the slot contains an <astro-island ssr> (Astro removes the
  *     `ssr` attribute once the island hydrates). Pure CSS via :has(); hidden when JS is off.
  *   - Mobile fallback (< 48em): if a `fallback` slot or `fallbackSrc` is given, the fallback is shown
@@ -54,11 +59,15 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
 >
   <div class="islot__frame">
     <header class="islot__head">
-      <span class="islot__eyebrow">
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
-        Interactive
-      </span>
       <h3 class="islot__title" id={`${uid}-title`}>{title}</h3>
+      {
+        hasIsland && (
+          <span class="islot__hint" aria-hidden="true">
+            <span class="islot__hint-dot" />
+            Try it
+          </span>
+        )
+      }
     </header>
 
     {
@@ -87,14 +96,15 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
           </>
         ) : (
           <div class="islot__empty">
-            <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="24" cy="10" r="3" />
-              <path d="M24 13v12" />
-              <circle cx="24" cy="28" r="3" />
-              <path d="M26.2 30.1 35 39" />
-              <circle cx="36.5" cy="40.5" r="2.2" />
-              <path d="M8 44h32" stroke-dasharray="2 3" />
-            </svg>
+            <span class="islot__empty-art" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M16 8h16" />
+                <g class="islot__swing">
+                  <path d="M24 8v22" />
+                  <circle cx="24" cy="35" r="5" fill="currentColor" stroke="none" />
+                </g>
+              </svg>
+            </span>
             <p class="islot__empty-title">Interactive figure coming soon</p>
             <p class="islot__empty-sub">This is where a live, playable figure will go.</p>
           </div>
@@ -107,6 +117,18 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
 </section>
 
 <script>
+  // "Try it" hint: fades for good once the reader interacts with the figure.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-islot]')) {
+    const stage = root.querySelector<HTMLElement>('.islot__stage');
+    if (!stage || !root.querySelector('.islot__hint')) continue;
+    const events = ['pointerdown', 'keydown', 'wheel'] as const;
+    const touched = () => {
+      root.dataset.touched = '';
+      for (const t of events) stage.removeEventListener(t, touched);
+    };
+    for (const t of events) stage.addEventListener(t, touched, { passive: true });
+  }
+
   // Mobile fallback: reveal the "Load interactive anyway" button only when JS runs
   // (without JS the island could never hydrate anyway).
   for (const root of document.querySelectorAll<HTMLElement>('[data-islot]')) {
@@ -124,53 +146,94 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
 
 <style>
   .islot {
-    margin-block: 2.2em;
+    margin-block: 2.6em;
     font-family: var(--font-sans);
   }
   .islot__frame {
-    border: 1px solid var(--rule);
     border-radius: var(--radius-l);
-    background: var(--paper);
+    background: var(--surface-canvas);
     box-shadow: var(--shadow);
     overflow: hidden;
   }
   .islot--full .islot__frame {
     border-radius: 0;
-    border-inline: 0;
+    box-shadow: none;
   }
+
   .islot__head {
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.35em 0.9em;
-    padding: 0.7em 1.1em;
-    border-bottom: 1px solid var(--rule);
-    background: var(--paper-2);
-  }
-  .islot__eyebrow {
-    display: inline-flex;
     align-items: center;
-    gap: 0.4em;
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent);
+    justify-content: space-between;
+    gap: 0.5em 1em;
+    padding: 1.05em 1.35em 0.2em;
   }
-  .islot__eyebrow svg {
-    display: inline;
+  .islot--full .islot__head {
+    width: min(var(--measure) + 6rem, 100% - 2 * var(--gutter));
+    margin-inline: auto;
+    padding-inline: 0;
   }
   /* Beat the .prose heading rules: this is UI, not a section heading. */
   .islot .islot__title {
     font-family: var(--font-sans);
     font-size: var(--step--1);
-    font-weight: 600;
+    font-weight: 650;
     letter-spacing: 0;
-    line-height: 1.3;
+    line-height: 1.35;
     color: var(--ink);
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  /* "Try it": a soft breathing dot. Fades once the reader has touched the figure. */
+  .islot .islot__hint {
+    margin: 0; /* not a .prose sibling-of-heading */
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--accent);
+    transition:
+      opacity var(--dur-slow) var(--ease-out),
+      transform var(--dur-slow) var(--ease-out);
+  }
+  .islot[data-touched] .islot__hint,
+  .islot__frame:has(astro-island[ssr]) .islot__hint {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  .islot__hint-dot {
+    position: relative;
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .islot__hint-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .islot__hint-dot::after {
+      animation: islot-breathe 2.4s var(--ease-out) infinite;
+    }
+  }
+  @keyframes islot-breathe {
+    0% {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    70%,
+    100% {
+      transform: scale(3.2);
+      opacity: 0;
+    }
   }
 
   .islot__stage {
@@ -196,20 +259,20 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
     display: none;
     place-content: center;
     justify-items: center;
-    gap: 0.75em;
+    gap: 0.8em;
     font-size: var(--step--1);
     color: var(--ink-3);
-    background: color-mix(in srgb, var(--paper) 82%, transparent);
-    backdrop-filter: blur(2px);
+    background: color-mix(in srgb, var(--surface-canvas) 86%, transparent);
+    backdrop-filter: blur(3px);
   }
   .islot__stage:has(astro-island[ssr]) .islot__loading {
     display: grid;
   }
   .islot__spinner {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    border: 2px solid var(--rule);
+    border: 2.5px solid color-mix(in srgb, var(--ink-3) 18%, transparent);
     border-top-color: var(--accent);
     animation: islot-spin 0.9s linear infinite;
   }
@@ -221,49 +284,62 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
   @media (prefers-reduced-motion: reduce) {
     .islot__spinner {
       animation: none;
-      border-color: var(--accent) var(--rule) var(--rule) var(--rule);
     }
   }
 
-  /* Empty state: dotted engineering-paper background. */
+  /* Empty state: calm, centred, a little pendulum idling. */
   .islot__empty {
     display: grid;
     place-content: center;
     justify-items: center;
-    gap: 0.35em;
+    gap: 0.3em;
     padding: 2rem 1.25rem;
     text-align: center;
     color: var(--ink-3);
-    background-color: var(--paper);
-    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink-3) 38%, transparent) 1px, transparent 1.3px);
-    background-size: 18px 18px;
-    background-position: center;
   }
-  .islot__empty svg {
-    color: var(--rule-strong);
-    margin-bottom: 0.5em;
+  .islot__empty-art {
+    display: grid;
+    place-items: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 0.75em;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent-soft) 65%, transparent);
+    color: var(--accent);
+  }
+  .islot__swing {
+    transform-origin: 24px 8px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .islot__swing {
+      animation: islot-swing 3.2s var(--ease-in-out) infinite alternate;
+    }
+  }
+  @keyframes islot-swing {
+    from {
+      transform: rotate(-16deg);
+    }
+    to {
+      transform: rotate(16deg);
+    }
   }
   .islot .islot__empty-title {
     margin: 0;
-    font-family: var(--font-mono);
-    font-size: var(--step--1);
-    letter-spacing: 0.04em;
-    color: var(--ink-2);
-    background: var(--paper);
-    padding: 0.1em 0.5em;
+    font-size: var(--step-0);
+    font-weight: 650;
+    color: var(--ink);
   }
   .islot .islot__empty-sub {
     margin: 0;
     font-size: var(--step--1);
-    background: var(--paper);
-    padding: 0.1em 0.5em;
+    color: var(--ink-3);
   }
 
   .islot__caption {
-    margin-top: 0.75em;
+    margin-top: 1em;
     font-size: var(--step--1);
-    line-height: 1.5;
-    color: var(--ink-2);
+    line-height: 1.55;
+    color: var(--ink-3);
     max-width: var(--measure);
     text-wrap: pretty;
   }
@@ -283,10 +359,13 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
     .islot--has-fallback:not([data-force-stage]) .islot__fallback {
       display: grid;
       gap: 0.9em;
-      padding: 1em;
+      padding: 0.9em 1.35em 1.35em;
       justify-items: start;
       font-size: var(--step--1);
       color: var(--ink-2);
+    }
+    .islot--has-fallback:not([data-force-stage]) .islot__hint {
+      display: none;
     }
   }
   .islot__fallback :global(img) {
@@ -300,20 +379,23 @@ const uid = `islot-${Math.random().toString(36).slice(2, 9)}`;
     display: inline-flex;
     align-items: center;
     gap: 0.4em;
-    padding: 0.55em 1em;
-    border: 1px solid var(--accent);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--accent);
-    font-family: var(--font-sans);
-    font-size: var(--step--1);
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
-  }
-  .islot__load:hover {
+    min-height: 2.75rem;
+    padding: 0.55em 1.2em;
+    border: 0;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--accent-ink);
+    font-family: var(--font-sans);
+    font-size: var(--step--1);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      transform var(--dur) var(--ease-spring),
+      box-shadow var(--dur) var(--ease-out);
+  }
+  .islot__load:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
   }
   .islot__load[hidden] {
     display: none;

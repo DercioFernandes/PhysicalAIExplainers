@@ -14,19 +14,23 @@ const nav = [
 ];
 ---
 
-<header class="site-header">
+<header class="site-header" data-site-header>
   <div class="container bar">
     <a class="wordmark" href={url('/')} aria-label={`${site.title}, home`}>
       <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="5" cy="19" r="2.2" />
         <path d="M5 19 L11 9 L19 6" />
-        <circle cx="11" cy="9" r="1.8" />
-        <circle cx="19" cy="6" r="1.4" />
+        <circle cx="5" cy="19" r="2.6" />
+        <circle cx="11" cy="9" r="2" />
+        <circle class="mark__tip" cx="19" cy="6" r="2" />
       </svg>
       <span>{site.title}</span>
     </a>
-    <nav aria-label="Main">
-      <ul>
+
+    <nav class="nav" aria-label="Main">
+      <div class="nav__track" data-nav-list>
+      <span class="nav__hover" aria-hidden="true" data-nav-hover></span>
+      <span class="nav__pill" aria-hidden="true" data-nav-pill></span>
+      <ul class="nav__list">
         {
           nav.map((item) => (
             <li>
@@ -36,104 +40,491 @@ const nav = [
             </li>
           ))
         }
-        <li class="ext">
+        <li>
           <a href={site.links.simDemo} rel="noopener" target="_blank">
-            Sim demo<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span>
+            Sim demo<span class="ext" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span>
+          </a>
+        </li>
+      </ul>
+      </div>
+    </nav>
+
+    <div class="tools">
+      <ThemeToggle />
+      <button
+        class="menu-btn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="site-menu"
+        data-menu-btn
+      >
+        <span class="visually-hidden">Menu</span>
+        <span class="menu-btn__icon" aria-hidden="true"><span></span><span></span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="menu" id="site-menu" data-menu data-open="false">
+    <nav class="container menu__inner" aria-label="Main (mobile)">
+      <ul>
+        {
+          nav.map((item, i) => (
+            <li style={`--i: ${i}`}>
+              <a href={url(item.href)} aria-current={item.match(rel) ? 'page' : undefined}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+        <li style={`--i: ${nav.length}`}>
+          <a href={site.links.simDemo} rel="noopener" target="_blank">
+            Sim demo<span class="ext" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span>
           </a>
         </li>
       </ul>
     </nav>
-    <ThemeToggle />
   </div>
 </header>
+<script is:inline>
+  /* Runs before first paint: mark JS as available and park the pill under the current page,
+     so the cross-page view transition can glide it from the old spot to the new one. */
+  (() => {
+    const h = document.querySelector('[data-site-header]');
+    if (!h) return;
+    h.setAttribute('data-js', '');
+    const track = h.querySelector('[data-nav-list]');
+    const cur = track && track.querySelector('a[aria-current="page"]');
+    const pill = track && track.querySelector('[data-nav-pill]');
+    if (cur && pill) {
+      pill.style.setProperty('--x', cur.offsetLeft + 'px');
+      pill.style.setProperty('--w', cur.offsetWidth + 'px');
+      track.classList.add('has-pill');
+    }
+  })();
+</script>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  const list = header?.querySelector<HTMLElement>('[data-nav-list]');
+  const pill = header?.querySelector<HTMLElement>('[data-nav-pill]');
+  const hover = header?.querySelector<HTMLElement>('[data-nav-hover]');
+
+  /* ---- Gliding pills: one marks the current page, a fainter one follows the pointer/focus ---- */
+  if (header && list && pill && hover) {
+    const links = Array.from(list.querySelectorAll<HTMLAnchorElement>('a'));
+    const current = links.find((a) => a.getAttribute('aria-current') === 'page') ?? null;
+
+    const place = (el: HTMLElement, target: HTMLElement) => {
+      el.style.setProperty('--x', `${target.offsetLeft}px`);
+      el.style.setProperty('--w', `${target.offsetWidth}px`);
+    };
+    const placeCurrent = () => {
+      if (current) place(pill, current);
+    };
+
+    if (current) {
+      placeCurrent();
+      list.classList.add('has-pill');
+      // First paint at rest, then enable gliding.
+      requestAnimationFrame(() => requestAnimationFrame(() => list.classList.add('is-ready')));
+    } else {
+      list.classList.add('is-ready');
+    }
+
+    let hoverShown = false;
+    const showHover = (a: HTMLAnchorElement) => {
+      if (a === current) {
+        hideHover();
+        return;
+      }
+      if (!hoverShown) {
+        // Appear in place (no slide from the previous spot), then glide between items.
+        hover.classList.add('no-glide');
+        place(hover, a);
+        void hover.offsetWidth;
+        hover.classList.remove('no-glide');
+      } else {
+        place(hover, a);
+      }
+      hover.classList.add('is-on');
+      hoverShown = true;
+    };
+    const hideHover = () => {
+      hover.classList.remove('is-on');
+      hoverShown = false;
+    };
+
+    links.forEach((a) => {
+      a.addEventListener('pointerenter', () => showHover(a));
+      a.addEventListener('focus', () => {
+        if (a.matches(':focus-visible')) showHover(a);
+      });
+      a.addEventListener('blur', hideHover);
+    });
+    list.addEventListener('pointerleave', hideHover);
+
+    // Fonts loading or resizing change the item widths.
+    new ResizeObserver(placeCurrent).observe(list);
+    document.fonts?.ready.then(placeCurrent);
+  }
+
+  /* ---- Header gains a soft shadow once the page scrolls ---- */
+  if (header) {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        header.toggleAttribute('data-scrolled', window.scrollY > 8);
+        ticking = false;
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  /* ---- Mobile menu ---- */
+  const btn = header?.querySelector<HTMLButtonElement>('[data-menu-btn]');
+  const menu = header?.querySelector<HTMLElement>('[data-menu]');
+  if (header && btn && menu) {
+    const menuLinks = () => Array.from(menu.querySelectorAll<HTMLAnchorElement>('a'));
+    const isOpen = () => btn.getAttribute('aria-expanded') === 'true';
+    const setOpen = (open: boolean, opts: { focus?: boolean } = {}) => {
+      btn.setAttribute('aria-expanded', String(open));
+      menu.dataset.open = String(open);
+      header.toggleAttribute('data-menu-open', open);
+      if (open) {
+        menuLinks()[0]?.focus({ preventScroll: true });
+      } else if (opts.focus) {
+        btn.focus();
+      }
+    };
+    btn.addEventListener('click', () => setOpen(!isOpen()));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isOpen()) {
+        e.preventDefault();
+        setOpen(false, { focus: true });
+      }
+    });
+    // Close when focus or a click leaves the header.
+    document.addEventListener('pointerdown', (e) => {
+      if (isOpen() && !header.contains(e.target as Node)) setOpen(false);
+    });
+    header.addEventListener('focusout', (e) => {
+      const next = e.relatedTarget as Node | null;
+      if (isOpen() && next && !header.contains(next)) setOpen(false);
+    });
+    menu.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a')) setOpen(false);
+    });
+    // Growing past the breakpoint closes it.
+    matchMedia('(min-width: 48em)').addEventListener('change', (e) => {
+      if (e.matches && isOpen()) setOpen(false);
+    });
+  }
+</script>
 
 <style>
   .site-header {
+    --bar-h: 4.5rem;
     position: sticky;
     top: 0;
     z-index: 50;
-    /* Mostly opaque so text never reads through, even where backdrop-filter is unsupported. */
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    backdrop-filter: blur(16px);
+    transition:
+      box-shadow var(--dur-slow) var(--ease-out),
+      background-color var(--dur-slow) var(--ease-out);
+  }
+  .site-header[data-scrolled],
+  .site-header[data-menu-open] {
     background: color-mix(in srgb, var(--paper) 94%, transparent);
-    backdrop-filter: saturate(1.2) blur(10px);
-    border-bottom: 1px solid var(--rule);
+    box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--ink) 55%, transparent);
   }
   .bar {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    min-height: var(--header-h);
+    gap: 1.25rem;
+    min-height: var(--bar-h);
   }
+
+  /* ---- Wordmark ---- */
   .wordmark {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    font-family: var(--font-serif);
-    font-size: 1.15rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    gap: 0.6rem;
+    font-size: 1.08rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: var(--ink);
     text-decoration: none;
     white-space: nowrap;
     margin-right: auto;
+    min-height: 2.75rem;
   }
   .mark {
-    width: 1.35rem;
-    height: 1.35rem;
-    fill: var(--accent);
-    stroke: var(--accent);
-    stroke-width: 1.6;
-    stroke-linecap: round;
+    width: 1.6rem;
+    height: 1.6rem;
+    flex: none;
+    overflow: visible;
   }
   .mark path {
     fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  nav ul {
+  .mark circle {
+    fill: var(--ink);
+  }
+  .mark .mark__tip {
+    fill: var(--accent);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform var(--dur-slow) var(--ease-spring);
+  }
+  .wordmark:hover .mark__tip,
+  .wordmark:focus-visible .mark__tip {
+    transform: scale(1.45);
+  }
+
+  /* ---- Desktop nav with gliding pills ---- */
+  .nav__track {
+    position: relative;
+  }
+  .nav__list {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.15rem;
     list-style: none;
     padding: 0;
   }
-  nav a {
-    display: inline-block;
-    padding: 0.45rem 0.65rem;
-    border-radius: var(--radius-s);
+  .nav__list a {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    min-height: 2.6rem;
+    padding: 0 1rem;
+    border-radius: var(--radius-pill);
     font-size: var(--step--1);
-    font-weight: 500;
+    font-weight: 600;
     color: var(--ink-2);
     text-decoration: none;
     white-space: nowrap;
+    transition: color var(--dur) var(--ease-out);
   }
-  nav a:hover {
+  .nav__list a:hover,
+  .nav__list a[aria-current='page'] {
     color: var(--ink);
-    background: var(--paper-2);
   }
-  nav a[aria-current='page'] {
-    color: var(--ink);
-    box-shadow: inset 0 -2px 0 var(--accent);
-    border-radius: 0;
+  /* Without JS the current item carries its own background. */
+  .nav__list a[aria-current='page'] {
+    background: var(--accent-soft);
+  }
+  .has-pill a[aria-current='page'] {
+    background: transparent;
+  }
+  .nav__list a:focus-visible {
+    border-radius: var(--radius-pill);
+  }
+  .ext {
+    font-size: 0.85em;
+    color: var(--ink-3);
+  }
+  .nav__pill,
+  .nav__hover {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    height: 2.6rem;
+    width: var(--w, 0px);
+    margin-top: -1.3rem;
+    border-radius: var(--radius-pill);
+    transform: translateX(var(--x, 0px));
+    pointer-events: none;
+  }
+  .nav__pill {
+    display: none;
+    background: var(--accent-soft);
+    view-transition-name: nav-pill;
+  }
+  .has-pill .nav__pill {
+    display: block;
+  }
+  .nav__hover {
+    background: var(--surface-canvas);
+    opacity: 0;
+    scale: 0.92;
+  }
+  .nav__hover.is-on {
+    opacity: 1;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .is-ready .nav__pill {
+      transition:
+        transform var(--dur-slow) var(--ease-spring),
+        width var(--dur-slow) var(--ease-spring);
+    }
+    .is-ready .nav__hover {
+      transition:
+        transform var(--dur-slow) var(--ease-spring),
+        width var(--dur-slow) var(--ease-spring),
+        opacity var(--dur) var(--ease-out),
+        scale var(--dur) var(--ease-spring);
+    }
+    .is-ready .nav__hover.no-glide {
+      transition:
+        opacity var(--dur) var(--ease-out),
+        scale var(--dur) var(--ease-spring);
+    }
   }
 
-  /* Narrow screens: wordmark on its own row, nav scrolls horizontally if needed */
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  /* ---- Mobile menu button (two bars that fold into an X) ---- */
+  .menu-btn {
+    display: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color var(--dur) var(--ease-out);
+  }
+  .menu-btn:hover,
+  .menu-btn[aria-expanded='true'] {
+    background: var(--surface-canvas);
+  }
+  .menu-btn__icon {
+    position: relative;
+    width: 1.15rem;
+    height: 0.75rem;
+  }
+  .menu-btn__icon span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition:
+      transform var(--dur-slow) var(--ease-spring),
+      top var(--dur) var(--ease-out);
+  }
+  .menu-btn__icon span:first-child {
+    top: 0;
+  }
+  .menu-btn__icon span:last-child {
+    top: calc(100% - 2px);
+  }
+  .menu-btn[aria-expanded='true'] .menu-btn__icon span {
+    top: calc(50% - 1px);
+  }
+  .menu-btn[aria-expanded='true'] .menu-btn__icon span:first-child {
+    transform: rotate(45deg);
+  }
+  .menu-btn[aria-expanded='true'] .menu-btn__icon span:last-child {
+    transform: rotate(-45deg);
+  }
+
+  /* ---- Mobile menu panel ---- */
+  .menu {
+    display: none;
+  }
+  .menu__inner ul {
+    list-style: none;
+    padding: 0.25rem 0 1.25rem;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .menu__inner a {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    min-height: 3.25rem;
+    padding: 0 1.1rem;
+    border-radius: var(--radius-m);
+    font-size: var(--step-1);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink-2);
+    text-decoration: none;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
+  }
+  .menu__inner a:hover {
+    background: var(--surface-canvas);
+    color: var(--ink);
+  }
+  .menu__inner a[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
   @media (max-width: 47.99em) {
+    .site-header {
+      --bar-h: 4rem;
+    }
     .bar {
-      flex-wrap: wrap;
-      row-gap: 0;
-      padding-block: 0.5rem 0;
+      gap: 0.75rem;
     }
-    nav {
-      order: 3;
-      width: 100%;
-      overflow-x: auto;
-      scrollbar-width: none;
-      margin-inline: calc(-1 * var(--gutter));
-      padding-inline: calc(var(--gutter) - 0.65rem);
-      width: calc(100% + 2 * var(--gutter));
-    }
-    nav::-webkit-scrollbar {
+    .nav {
       display: none;
     }
-    nav a {
-      padding-block: 0.6rem;
+    /* Without JS there is no menu button: show the links as a simple row instead. */
+    .site-header:not([data-js]) .menu {
+      display: block;
+    }
+    .site-header[data-js] .menu-btn {
+      display: grid;
+    }
+    .site-header[data-js] .menu {
+      display: block;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: color-mix(in srgb, var(--paper) 97%, transparent);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 24px 40px -28px color-mix(in srgb, var(--ink) 60%, transparent);
+      border-radius: 0 0 var(--radius-l) var(--radius-l);
+      transform-origin: top;
+      transition:
+        opacity var(--dur) var(--ease-out),
+        transform var(--dur-slow) var(--ease-spring),
+        visibility 0s linear 0s;
+    }
+    .site-header[data-js] .menu[data-open='false'] {
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(-0.75rem) scaleY(0.96);
+      transition:
+        opacity var(--dur) var(--ease-out),
+        transform var(--dur) var(--ease-out),
+        visibility 0s linear var(--dur);
+    }
+    .site-header[data-js] .menu li {
+      transition:
+        opacity var(--dur) var(--ease-out),
+        transform var(--dur-slow) var(--ease-spring);
+      transition-delay: calc(var(--i) * 40ms + 40ms);
+    }
+    .site-header[data-js] .menu[data-open='false'] li {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+      transition-delay: 0s;
     }
   }
 </style>

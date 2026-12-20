@@ -38,6 +38,9 @@ references:
 
 import DemoSlider from '../../components/islands/DemoSlider.tsx';
 import HeavyDemo from '../../components/islands/HeavyDemo.tsx';
+import VectorDemo from '../../components/islands/kit/examples/VectorDemo.tsx';
+import AreaDemo from '../../components/islands/kit/examples/AreaDemo.tsx';
+import TangentDemo from '../../components/islands/kit/examples/TangentDemo.tsx';
 
 {/* Kitchen sink: hidden from cards, the learning path and prev/next. Shows every component.
    Figure, Aside, Callout, InteractiveSlot, Math and Ref are injected by the topic page; islands are imported above. */}
@@ -251,3 +254,25 @@ A heavy island: the shell hydrates on view, but the simulation module is fetched
 ## References in context
 
 Citing the same paper twice links back to the first citation: Diffusion Policy <Ref id="chi2023diffusion" /> again. An unknown id shows a warning marker, like this: <Ref id="does-not-exist" />. The list below is generated from the frontmatter.
+
+## Widget kit
+
+Every playground in the math lessons is built from one small kit (`src/components/islands/kit/`), so they all move and feel the same: spring physics instead of tweens, handles you can grab with a thumb, sliders with a live number, and one plain sentence under each figure that changes as you play.
+
+The first one shows a grabbable point, arrows, dashed helper lines, labels with halos, a switch, pill options and big counting numbers. Grab the dot at the arrow's tip:
+
+<InteractiveSlot title="An arrow is a walk" height={520} caption="Kit parts: Stage, Handle (snapping), Vector (glued and free-gliding), Segment, Label, Readout, Toggle, Segmented, Button, explain line.">
+  <VectorDemo client:visible />
+</InteractiveSlot>
+
+Curves can morph from one shape into the next, and areas follow the dots you drag. This one uses the side layout, so on a wide screen the controls sit to the right:
+
+<InteractiveSlot title="Space under a curve" height={460} caption="Kit parts: FunctionPlot (morphKey), Area, two constrained Handles, Label, Equation (KaTeX), Readout, Button, side layout.">
+  <AreaDemo client:visible />
+</InteractiveSlot>
+
+And the port of the derivative explorer, rebuilt on the kit. Drag the point along the curve, then press "Shrink h slowly" and watch the dashed guess become the tangent:
+
+<InteractiveSlot title="The slope at one point" height={560} caption="Kit parts: useMorph, useSpring (slow glide), Line (point and slope), Point, Handle on a curve, Slider, Toggle, Segmented.">
+  <TangentDemo client:visible />
+</InteractiveSlot>

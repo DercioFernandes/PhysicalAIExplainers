@@ -1,6 +1,6 @@
 ---
 /**
- * Build-time SVG of the prerequisite DAG. No client JS.
+ * Build-time SVG of the prerequisite DAG. No client JS: edges draw in with CSS, staggered by column.
  * Columns = longest prerequisite-chain depth (left → right); rows within a column follow `order`.
  * Hover / keyboard focus on a node highlights its edges and neighbours (generated CSS :has() rules).
  */
@@ -18,7 +18,7 @@ const byId = new Map(nodes.map((n) => [n.id, n]));
 
 // ---- Geometry (SVG user units) ----
 const PAD = 28;
-const HEAD = 44; // column labels
+const HEAD = 40; // column labels
 const W = 214;
 const H = 84;
 const COLGAP = 104;
@@ -43,7 +43,7 @@ const colX = (li: number) => PAD + li * (W + COLGAP);
 const cy = (id: string) => pos.get(id)!.y + H / 2;
 
 // ---- Edges ----
-interface Edge { from: string; to: string; d: string }
+interface Edge { from: string; to: string; d: string; layer: number }
 const PORT_STEP = 11;
 function portOffset(list: string[], id: string) {
   const i = list.indexOf(id);
@@ -93,7 +93,7 @@ for (const n of nodes) {
         d += ` C${prev.x + k},${prev.y} ${cur.x - k},${cur.y} ${cur.x},${cur.y}`;
       }
     }
-    edges.push({ from: p, to: n.id, d });
+    edges.push({ from: p, to: n.id, d, layer: a.layer });
   }
 }
 
@@ -155,15 +155,14 @@ const highlightCss = nodes
         {
           columns.map((_, li) => (
             <g>
-              <text class="lp-col-label" x={colX(li)} y={PAD + 12}>{colLabel(li)}</text>
-              <line class="lp-col-rule" x1={colX(li)} x2={colX(li) + W} y1={PAD + 22} y2={PAD + 22} />
+              <text class="lp-col-label" x={colX(li) + 4} y={PAD + 14}>{colLabel(li)}</text>
             </g>
           ))
         }
       </g>
 
       <g class="lp-edges" aria-hidden="true">
-        {edges.map((e) => <path class="lp-edge" d={e.d} data-from={e.from} data-to={e.to} marker-end="url(#lp-arrow)" />)}
+        {edges.map((e) => <path class="lp-edge" d={e.d} pathLength="1" data-from={e.from} data-to={e.to} marker-end="url(#lp-arrow)" style={`--layer: ${e.layer}`} />)}
       </g>
 
       <g class="lp-nodes">
@@ -176,17 +175,20 @@ const highlightCss = nodes
             const needs = n.prereqs.map((id) => byId.get(id)!.topic.data.title);
             const label = `${num}. ${title}${n.topic.data.track === 'math' ? ' (math foundations)' : ''}. ${difficultyLabel[difficulty]}, ${statusLabel[status]}.${needs.length ? ` Needs: ${needs.join(', ')}.` : ''}`;
             return (
-              <a class:list={['lp-node', `lp-node--${status}`, n.topic.data.track === 'math' && 'lp-node--math']} href={topicHref(n.id)} data-id={n.id} aria-label={label}>
-                <rect class="lp-node__box" x={x} y={y} width={W} height={H} rx="9" />
-                <text class="lp-node__num" x={x + 16} y={y + 25} aria-hidden="true">{num}</text>
-                <text class="lp-node__status" x={x + W - 16} y={y + 25} text-anchor="end" aria-hidden="true">
-                  {statusLabel[status]}
-                </text>
-                <text class="lp-node__title" x={x + 16} y={lines.length > 1 ? y + 49 : y + 59} aria-hidden="true">
-                  {lines.map((line, i) => (
-                    <tspan x={x + 16} dy={i === 0 ? 0 : 21}>{line}</tspan>
-                  ))}
-                </text>
+              <a class:list={['lp-node', `lp-node--${status}`, n.topic.data.track === 'math' && 'lp-node--math']} href={topicHref(n.id)} data-id={n.id} aria-label={label} style={`--layer: ${n.layer}`}>
+                <g class="lp-node__body">
+                  <rect class="lp-node__box" x={x} y={y} width={W} height={H} rx="18" />
+                  {n.topic.data.track === 'math' && <circle class="lp-node__math" cx={x + 18} cy={y + 21} r="4" aria-hidden="true" />}
+                  <text class="lp-node__num" x={n.topic.data.track === 'math' ? x + 28 : x + 16} y={y + 26} aria-hidden="true">{num}</text>
+                  <text class="lp-node__status" x={x + W - 16} y={y + 26} text-anchor="end" aria-hidden="true">
+                    {statusLabel[status]}
+                  </text>
+                  <text class="lp-node__title" x={x + 16} y={lines.length > 1 ? y + 50 : y + 60} aria-hidden="true">
+                    {lines.map((line, i) => (
+                      <tspan x={x + 16} dy={i === 0 ? 0 : 21}>{line}</tspan>
+                    ))}
+                  </text>
+                </g>
               </a>
             );
           })
@@ -196,11 +198,11 @@ const highlightCss = nodes
   </div>
   {caption && <figcaption class="lp-caption">{caption}</figcaption>}
   <div class="lp-legend" aria-hidden="true">
-    <span><svg width="22" height="12"><rect x="1" y="1" width="20" height="10" rx="3" style="fill: var(--accent-soft); stroke: var(--accent)" /></svg> Math foundations</span>
-    <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--planned" x="1" y="1" width="20" height="10" rx="3" /></svg> Planned</span>
-    <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--draft" x="1" y="1" width="20" height="10" rx="3" /></svg> Draft</span>
-    <span><svg width="22" height="12"><rect class="lp-swatch lp-swatch--published" x="1" y="1" width="20" height="10" rx="3" /></svg> Published</span>
-    <span><svg width="30" height="12"><path class="lp-edge" d="M1,6 L26,6" marker-end="url(#lp-arrow)" /></svg> prerequisite of</span>
+    <span><svg width="12" height="12"><circle class="lp-node__math" cx="6" cy="6" r="4" /></svg> Math foundations</span>
+    <span><svg width="22" height="14"><rect class="lp-swatch lp-swatch--planned" x="1" y="1" width="20" height="12" rx="5" /></svg> Planned</span>
+    <span><svg width="22" height="14"><rect class="lp-swatch lp-swatch--draft" x="1" y="1" width="20" height="12" rx="5" /></svg> Draft</span>
+    <span><svg width="22" height="14"><rect class="lp-swatch lp-swatch--published" x="1" y="1" width="20" height="12" rx="5" /></svg> Published</span>
+    <span><svg width="30" height="12"><path class="lp-edge lp-edge--legend" d="M1,6 L26,6" marker-end="url(#lp-arrow)" /></svg> Leads to</span>
   </div>
 </figure>
 
@@ -213,12 +215,11 @@ const highlightCss = nodes
   .lp-scroll {
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    border: 1px solid var(--rule);
     border-radius: var(--radius-l);
     background:
-      radial-gradient(circle, var(--rule) 1px, transparent 1.2px) 0 0 / 22px 22px,
-      var(--paper);
-    padding: 0.5rem;
+      radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, var(--accent-soft) 45%, transparent), transparent 70%),
+      var(--surface-canvas);
+    padding: 0.75rem;
   }
   .lp-graph {
     width: 100%;
@@ -228,24 +229,23 @@ const highlightCss = nodes
     overflow: visible;
   }
   .lp-col-label {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 650;
     fill: var(--ink-3);
-  }
-  .lp-col-rule {
-    stroke: var(--rule);
-    stroke-width: 1;
   }
   .lp-edge {
     fill: none;
-    stroke: var(--rule-strong);
-    stroke-width: 1.5;
-    transition: stroke var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+    stroke: color-mix(in srgb, var(--ink-3) 45%, var(--surface-canvas));
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    transition:
+      stroke var(--dur) var(--ease-out),
+      stroke-width var(--dur) var(--ease-out),
+      opacity var(--dur) var(--ease-out);
   }
   .lp-arrow {
-    fill: var(--rule-strong);
+    fill: color-mix(in srgb, var(--ink-3) 45%, var(--surface-canvas));
   }
   .lp-arrow--on {
     fill: var(--accent);
@@ -257,72 +257,69 @@ const highlightCss = nodes
   .lp-node:focus-visible {
     outline: none;
   }
+  .lp-node__body {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform var(--dur-slow) var(--ease-spring);
+  }
   .lp-node__box {
     fill: var(--paper);
-    stroke: var(--rule-strong);
-    stroke-width: 1.5;
-    transition: stroke var(--dur) var(--ease-out), fill var(--dur) var(--ease-out);
+    stroke: var(--accent);
+    stroke-width: 0;
+    stroke-opacity: 0;
+    transition:
+      fill var(--dur) var(--ease-out),
+      stroke-width var(--dur) var(--ease-out),
+      stroke-opacity var(--dur) var(--ease-out);
   }
-  /* Math foundations: tinted fill and a solid accent stripe so the first stage reads as one group. */
-  .lp-node--math .lp-node__box {
-    fill: var(--accent-soft) !important;
-  }
-  .lp-node--math .lp-node__num {
-    fill: var(--ink) !important;
-    font-weight: 600;
-  }
-  .lp-node--planned .lp-node__box {
-    stroke: var(--ink-3);
-    stroke-dasharray: 5 4;
-    fill: var(--paper-2);
-  }
+  /* Status = soft fill + the text label in the corner. */
   .lp-node--draft .lp-node__box {
-    stroke: var(--amber);
+    fill: var(--amber-soft);
   }
   .lp-node--published .lp-node__box {
-    stroke: var(--green);
-    stroke-width: 2;
+    fill: var(--green-soft);
   }
-  .lp-node__num {
-    font-family: var(--font-mono);
-    font-size: 13px;
+  .lp-node__math {
     fill: var(--accent);
   }
-  .lp-node__status {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  .lp-node__num {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
     fill: var(--ink-3);
   }
-  .lp-node--draft .lp-node__status {
+  .lp-node__status {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    fill: var(--ink-3);
+  }
+  .lp-node--draft :is(.lp-node__status, .lp-node__num) {
     fill: var(--amber);
   }
-  .lp-node--published .lp-node__status {
+  .lp-node--published :is(.lp-node__status, .lp-node__num) {
     fill: var(--green);
   }
   .lp-node__title {
-    font-family: var(--font-serif);
-    font-size: 19px;
-    font-weight: 600;
+    font-family: var(--font-sans);
+    font-size: 18px;
+    font-weight: 700;
     letter-spacing: -0.01em;
     fill: var(--ink);
   }
-  .lp-node:hover .lp-node__box,
-  .lp-node:focus-visible .lp-node__box {
-    fill: var(--paper);
-    stroke: var(--accent);
-    stroke-dasharray: none;
+  .lp-node:hover .lp-node__body,
+  .lp-node:focus-visible .lp-node__body {
+    transform: translateY(-3px);
+  }
+  .lp-node:hover .lp-node__box {
     stroke-width: 2;
+    stroke-opacity: 1;
   }
   .lp-node:focus-visible .lp-node__box {
     stroke: var(--focus);
     stroke-width: 3;
-  }
-  .lp-node:hover .lp-node__title,
-  .lp-node:focus-visible .lp-node__title {
-    text-decoration: underline;
-    text-decoration-color: var(--accent);
+    stroke-opacity: 1;
   }
   /* While any node is active, dim everything; generated rules re-light the neighbourhood. */
   .lp-graph:has(.lp-node:is(:hover, :focus-visible)) .lp-edge {
@@ -332,6 +329,38 @@ const highlightCss = nodes
     opacity: 0.45;
   }
 
+  /* Entrance: nodes rise in column by column, then each edge draws itself from its source. */
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-node {
+      animation: lp-node-in var(--dur-slow) var(--ease-out) backwards;
+      animation-delay: calc(var(--layer) * 140ms + 80ms);
+    }
+    .lp-edges .lp-edge {
+      stroke-dasharray: 1;
+      animation: lp-draw 900ms var(--ease-in-out) backwards;
+      animation-delay: calc(var(--layer) * 140ms + 320ms);
+    }
+  }
+  @keyframes lp-node-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes lp-draw {
+    0% {
+      stroke-dashoffset: 1;
+      marker-end: none;
+    }
+    96% {
+      marker-end: none;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      marker-end: url(#lp-arrow);
+    }
+  }
+
   .lp-caption,
   .lp-legend {
     font-family: var(--font-sans);
@@ -339,37 +368,39 @@ const highlightCss = nodes
     color: var(--ink-3);
   }
   .lp-caption {
-    margin-top: 0.75rem;
+    margin-top: 1rem;
     max-width: var(--measure);
   }
   .lp-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 1.4rem;
-    margin-top: 0.6rem;
+    gap: 0.5rem 1.5rem;
+    margin-top: 0.75rem;
   }
   .lp-legend > span {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
   }
   .lp-legend svg {
     overflow: visible;
   }
   .lp-swatch {
     fill: var(--paper);
-    stroke-width: 1.5;
-  }
-  .lp-swatch--planned {
-    stroke: var(--ink-3);
-    stroke-dasharray: 3 2;
-    fill: var(--paper-2);
+    stroke: color-mix(in srgb, var(--ink-3) 30%, transparent);
+    stroke-width: 1;
   }
   .lp-swatch--draft {
-    stroke: var(--amber);
+    fill: var(--amber-soft);
+    stroke: none;
   }
   .lp-swatch--published {
-    stroke: var(--green);
+    fill: var(--green-soft);
+    stroke: none;
+  }
+  .lp-edge--legend {
+    animation: none !important;
+    stroke-dasharray: none !important;
   }
 
   /* Small screens: the ordered list below the graph carries the same information. */

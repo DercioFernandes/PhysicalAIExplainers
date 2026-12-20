@@ -1,9 +1,9 @@
 @import './tokens.css';
 
-/* Header wraps to two rows below 48em (see SiteHeader.astro). */
+/* Header bar: 4.5rem desktop, 4rem below 48em (see SiteHeader.astro). */
 @media (max-width: 47.99em) {
   :root {
-    --header-h: 5.5rem;
+    --header-h: 4rem;
   }
 }
 
@@ -364,6 +364,8 @@ a:hover {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }

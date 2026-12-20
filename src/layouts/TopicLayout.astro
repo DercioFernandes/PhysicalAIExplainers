@@ -8,7 +8,7 @@
  * and margin tracks are fixed, because global.css positions margin notes and .l-wide figures
  * with those exact widths. The margin track is left empty here: notes and wide figures
  * overflow into it from the prose column.
- * Below 75em: one centered column; the TOC becomes a collapsible "Contents" box.
+ * Below 75em: one centered column; the TOC becomes a soft collapsible "Contents" panel.
  */
 import 'katex/dist/katex.min.css';
 import type { MarkdownHeading } from 'astro';
@@ -77,69 +77,54 @@ const description = subtitle || `${title}: an interactive explainer.`;
 </BaseLayout>
 
 <script>
-  // Scroll-spy: highlight the TOC entry of the section being read.
-  // A heading becomes "current" once it crosses a band near the top of the viewport.
+  // Scroll-spy: mark the TOC entry of the section being read (aria-current); the TOC's pill
+  // glides to it. The current section is the last heading above a reading line about a third
+  // of the way down the viewport. Computed from positions on each animation frame, so fast
+  // jumps (scrollbar drags, Home/End, anchor links) can never skip a section.
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')];
   const ids = [...new Set(links.map((a) => a.dataset.tocLink!))];
   const targets = ids
     .map((id) => document.getElementById(id))
     .filter((el): el is HTMLElement => Boolean(el));
 
-  if (targets.length > 0 && 'IntersectionObserver' in window) {
-    const order = targets.map((t) => t.id);
-    let active = -1;
-
+  if (targets.length > 0) {
+    let active = -2;
     const setActive = (i: number) => {
       if (i === active) return;
       active = i;
-      const id = order[i];
+      const id = i >= 0 ? targets[i].id : null;
       for (const a of links) {
         if (a.dataset.tocLink === id) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');
       }
     };
 
-    // The real header height (it wraps to two rows on phones), not just the --header-h token.
-    const headerH =
-      document.querySelector<HTMLElement>('.site-header')?.offsetHeight ??
-      parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.75;
-    const io = new IntersectionObserver(
-      (entries) => {
-        let entered = -1;
-        let leftDown = -2;
-        for (const e of entries) {
-          const i = order.indexOf(e.target.id);
-          if (e.isIntersecting) entered = Math.max(entered, i);
-          else if (i === active && e.boundingClientRect.top > (e.rootBounds?.bottom ?? innerHeight)) {
-            // The current heading left the band downwards (reader scrolled up): previous section.
-            leftDown = i - 1;
-          }
-        }
-        if (entered >= 0) setActive(entered);
-        else if (leftDown > -2) setActive(leftDown);
-      },
-      { rootMargin: `-${Math.round(headerH + 8)}px 0px -60% 0px` },
-    );
-    targets.forEach((t) => io.observe(t));
-
-    // At the very bottom the last (short) section may never reach the band.
+    // The real header height (it can wrap on phones), not just the --header-h token.
+    const header = document.querySelector<HTMLElement>('.site-header');
     let queued = false;
-    const atBottom = () => {
+    const update = () => {
       queued = false;
+      const headerH = header?.offsetHeight ?? 64;
+      const line = headerH + (window.innerHeight - headerH) * 0.3;
+      let i = -1;
+      for (let k = 0; k < targets.length; k++) {
+        if (targets[k].getBoundingClientRect().top <= line) i = k;
+        else break;
+      }
+      // At the very bottom the last (short) section may never reach the line.
       const doc = document.documentElement;
-      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 4) setActive(order.length - 1);
-      else if (targets[0].getBoundingClientRect().top > innerHeight * 0.4) setActive(-1);
+      if (i >= 0 && window.scrollY + window.innerHeight >= doc.scrollHeight - 4) i = targets.length - 1;
+      setActive(i);
     };
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (!queued) {
-          queued = true;
-          requestAnimationFrame(atBottom);
-        }
-      },
-      { passive: true },
-    );
+    const request = () => {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(update);
+      }
+    };
+    window.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', request, { passive: true });
+    update();
   }
 </script>
 
@@ -160,18 +145,18 @@ const description = subtitle || `${title}: an interactive explainer.`;
     display: none;
   }
   .topic__body {
-    padding-top: 2rem;
-    padding-bottom: clamp(3rem, 8vw, 5rem);
+    padding-top: clamp(1.75rem, 4vw, 2.5rem);
+    padding-bottom: clamp(3.5rem, 9vw, 6rem);
   }
   .topic__toc-inline {
-    margin-top: 1rem;
+    margin-top: 1.25rem;
   }
   .topic__prose {
     margin-top: 0.5rem;
   }
-  /* The first section heading sits right under the prereq box: no rule-and-gap stack. */
+  /* The first section heading sits a calm step under the prerequisites. */
   .topic__prose > :global(h2:first-child) {
-    margin-top: 1.6em;
+    margin-top: 1.8em;
   }
   .topic__refs {
     margin-top: 2.4em;
@@ -209,9 +194,11 @@ const description = subtitle || `${title}: an interactive explainer.`;
       top: calc(var(--header-h) + 2rem);
       max-height: calc(100dvh - var(--header-h) - 4rem);
       overflow-y: auto;
-      padding-top: 2.25rem;
+      padding-top: 2.5rem;
       padding-right: 0.25rem;
+      margin-left: -0.75rem; /* pills overhang; the text lines up with the column edge */
       overscroll-behavior: contain;
+      scrollbar-width: thin;
     }
     .topic__body {
       grid-column: text;

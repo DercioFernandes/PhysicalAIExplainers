@@ -28,7 +28,7 @@ if (!entry) {
   entry ? (
     <span class="cite">
       <a class="cite__link" id={citeId} href={`#ref-${id}`} aria-describedby={tipId}>
-        <span class="visually-hidden">Reference </span>[{index + 1}]
+        <span class="visually-hidden">Reference </span>{index + 1}
       </a>
       <span class="cite__tip" id={tipId} role="tooltip">
         <span class="cite__authors">{entry.authors}<span class="visually-hidden">{/[.?!]$/.test(entry.authors) ? ' ' : '. '}</span></span>
@@ -69,41 +69,53 @@ if (!entry) {
     position: relative;
     display: inline;
     font-family: var(--font-sans);
-    font-size: 0.68em;
+    font-size: 0.66em;
     line-height: 0;
-    vertical-align: super;
+    vertical-align: 0.55em;
     white-space: nowrap;
   }
+  /* A small soft chip with the number. */
   .cite__link {
-    color: var(--accent);
+    display: inline-block;
+    min-width: 1.75em;
+    margin-inline: 0.1em;
+    padding: 0.32em 0.45em;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--accent-soft) 75%, transparent);
+    color: var(--ink);
+    font-weight: 650;
+    line-height: 1;
+    text-align: center;
     text-decoration: none;
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    padding-inline: 0.08em;
-    border-radius: 2px;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
   }
-  .cite__link:hover {
-    text-decoration: underline;
+  .cite__link:hover,
+  .cite:hover .cite__link {
+    background: var(--accent);
+    color: var(--accent-ink);
   }
   .cite__tip {
     position: absolute;
     z-index: 20;
     left: 50%;
-    bottom: calc(100% + 1.1em);
+    bottom: calc(100% + 1.4em);
     width: max-content;
-    max-width: min(20rem, 80vw);
-    transform: translate(-50%, 4px);
+    max-width: min(21rem, 80vw);
+    transform: translate(-50%, 6px) scale(0.98);
+    transform-origin: 50% 100%;
     display: none; /* hidden tooltips take no layout space (no phantom overflow) */
-    gap: 0.25em;
-    padding: 0.7em 0.85em;
-    background: var(--paper);
+    gap: 0.3em;
+    padding: 0.85em 1em 0.9em;
+    background: var(--paper-2);
     color: var(--ink);
-    border: 1px solid var(--rule-strong);
     border-radius: var(--radius-m);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-lift);
     font-size: var(--step--1);
     font-weight: 400;
-    line-height: 1.4;
+    line-height: 1.45;
     text-align: left;
     white-space: normal;
     opacity: 0;
@@ -111,7 +123,7 @@ if (!entry) {
     pointer-events: none;
     transition:
       opacity var(--dur) var(--ease-out),
-      transform var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-spring),
       visibility 0s linear var(--dur),
       display var(--dur) allow-discrete;
   }
@@ -130,6 +142,7 @@ if (!entry) {
     .cite:hover .cite__tip,
     .cite__link:focus-visible + .cite__tip {
       opacity: 0;
+      transform: translate(-50%, 6px) scale(0.98);
     }
   }
   /* Small screens: the tooltip becomes a card pinned to the bottom of the viewport,
@@ -142,33 +155,42 @@ if (!entry) {
       bottom: 1rem;
       width: auto;
       max-width: none;
-      transform: translateY(6px);
+      transform: translateY(8px);
+      transform-origin: 50% 100%;
     }
     .cite:hover .cite__tip,
     .cite__link:focus-visible + .cite__tip {
       transform: none;
     }
+    @starting-style {
+      .cite:hover .cite__tip,
+      .cite__link:focus-visible + .cite__tip {
+        transform: translateY(8px);
+      }
+    }
   }
   .cite__authors {
     color: var(--ink-2);
-    font-size: 0.92em;
+    font-size: 0.94em;
   }
   .cite__title {
-    font-family: var(--font-serif);
-    font-size: 1.08em;
-    font-style: italic;
+    font-size: 1.04em;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--ink);
   }
   .cite__meta {
-    font-family: var(--font-mono);
-    font-size: 0.85em;
+    font-size: 0.92em;
     color: var(--ink-3);
   }
   .cite--missing {
-    color: var(--amber);
+    display: inline-block;
+    padding: 0.32em 0.5em;
+    border-radius: var(--radius-pill);
     background: var(--amber-soft);
-    border: 1px dashed var(--amber);
-    padding: 0.1em 0.3em;
-    border-radius: 3px;
+    color: var(--amber);
+    font-weight: 650;
+    line-height: 1;
     cursor: help;
   }
 </style>

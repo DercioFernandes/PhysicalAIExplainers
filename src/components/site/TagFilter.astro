@@ -20,12 +20,12 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
 
 <div class="tag-filter" data-tag-filter data-list={listId} data-noun={noun} hidden>
   <div class="tag-filter__row" role="group" aria-label="Filter topics by tag">
-    <span class="tag-filter__label eyebrow" aria-hidden="true">Filter</span>
+    <span class="tag-filter__label" aria-hidden="true">Filter by tag</span>
     <button type="button" class="tag-filter__chip" data-tag="" aria-pressed="true">All</button>
     {
       tags.map((tag) => (
         <button type="button" class="tag-filter__chip" data-tag={tag} aria-pressed="false">
-          <span aria-hidden="true">#</span>{tag}
+          {tag}
         </button>
       ))
     }
@@ -44,6 +44,43 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
     const status = root.querySelector<HTMLElement>('[data-status]');
     const noun = root.dataset.noun ?? 'items';
     const known = new Set(chips.map((c) => c.dataset.tag ?? ''));
+
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    // Things that should glide while the grid re-flows: each card and each stage heading.
+    const movers = () => [
+      ...items.map((el, i) => [el, `tf-card-${i}`] as const),
+      ...Array.from(list.querySelectorAll<HTMLElement>('[data-tf-move]')).map((el, i) => [el, `tf-head-${i}`] as const),
+    ];
+
+    function applyAnimated(tag: string, updateUrl: boolean) {
+      if (!document.startViewTransition || reduce.matches) {
+        apply(tag, updateUrl);
+        return;
+      }
+      // Names are only set for the duration of the transition, so page-to-page navigation stays a
+      // plain cross-fade and card titles keep their own morph name.
+      const named = movers();
+      // Card titles carry a page-morph name; park it so titles ride along inside their cards.
+      const titles = Array.from(list.querySelectorAll<HTMLElement>('[style*="view-transition-name"]')).filter(
+        (el) => !items.includes(el),
+      );
+      const saved = titles.map((el) => el.style.viewTransitionName);
+      titles.forEach((el) => (el.style.viewTransitionName = 'none'));
+      for (const [el, name] of named) {
+        el.style.viewTransitionName = name;
+        el.style.setProperty('view-transition-class', 'tf-move');
+      }
+      document.documentElement.classList.add('tf-vt');
+      const vt = document.startViewTransition(() => apply(tag, updateUrl));
+      vt.finished.finally(() => {
+        for (const [el] of named) {
+          el.style.viewTransitionName = '';
+          el.style.removeProperty('view-transition-class');
+        }
+        titles.forEach((el, i) => (el.style.viewTransitionName = saved[i]));
+        document.documentElement.classList.remove('tf-vt');
+      });
+    }
 
     function apply(tag: string, updateUrl: boolean) {
       const unknown = tag && !known.has(tag) ? tag : '';
@@ -80,7 +117,7 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
       const tag = chip.dataset.tag ?? '';
       const isActive = chip.getAttribute('aria-pressed') === 'true';
       // Single-select; clicking the active tag returns to All.
-      apply(isActive ? '' : tag, true);
+      applyAnimated(isActive ? '' : tag, true);
     });
 
     const initial = new URL(window.location.href).searchParams.get('tag') ?? '';
@@ -94,7 +131,7 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
 <style>
   .tag-filter {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.8rem;
   }
   .tag-filter[hidden] {
     display: none;
@@ -103,55 +140,101 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
+  }
+  /* Phones: one row of chips that scrolls sideways (with soft fading edges) instead of a wall of pills. */
+  @media (max-width: 47.99em) {
+    .tag-filter__row {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+      margin-inline: calc(-1 * var(--gutter));
+      padding: 0.35rem var(--gutter);
+      scroll-padding-inline: var(--gutter);
+      mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+    }
+    .tag-filter__row::-webkit-scrollbar {
+      display: none;
+    }
+    .tag-filter__chip {
+      flex: none;
+      white-space: nowrap;
+    }
+    .tag-filter__label {
+      flex: none;
+    }
   }
   .tag-filter__label {
-    margin-right: 0.35rem;
+    margin-right: 0.4rem;
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--ink-2);
   }
   .tag-filter__chip {
-    font-family: var(--font-mono);
     font-size: var(--step--1);
+    font-weight: 600;
     line-height: 1;
-    padding: 0.5em 0.8em;
-    min-height: 2.25rem;
-    border-radius: 999px;
-    border: 1px solid var(--rule-strong);
-    background: transparent;
+    padding: 0 1rem;
+    min-height: 2.5rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-canvas);
     color: var(--ink-2);
     cursor: pointer;
     transition:
       background-color var(--dur) var(--ease-out),
       color var(--dur) var(--ease-out),
-      border-color var(--dur) var(--ease-out);
-  }
-  .tag-filter__chip span {
-    color: var(--ink-3);
+      box-shadow var(--dur) var(--ease-out),
+      transform var(--dur-slow) var(--ease-spring);
   }
   .tag-filter__chip:hover {
-    border-color: var(--ink-3);
     color: var(--ink);
+    background: var(--accent-soft);
+  }
+  .tag-filter__chip:active {
+    transform: scale(0.94);
+    transition-duration: var(--dur-fast);
   }
   .tag-filter__chip[aria-pressed='true'] {
     background: var(--ink);
-    border-color: var(--ink);
     color: var(--paper);
-  }
-  .tag-filter__chip[aria-pressed='true'] span {
-    color: inherit;
+    box-shadow: var(--shadow);
   }
   .tag-filter__chip:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
   }
   .tag-filter__status {
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
+    font-size: var(--step--1);
     color: var(--ink-3);
+    transition: color var(--dur) var(--ease-out);
   }
   .tag-filter__status.is-notice {
-    color: var(--ink-2);
-    padding-left: 0.6rem;
-    border-left: 2px solid var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Filtering: cards glide to their new spots; leaving ones shrink away, arriving ones rise in. */
+  :global(.tf-vt::view-transition-group(*.tf-move)) {
+    animation-duration: var(--dur-slow);
+    animation-timing-function: var(--ease-spring);
+  }
+  :global(.tf-vt::view-transition-old(*.tf-move):only-child) {
+    animation: tf-out var(--dur) var(--ease-out) both;
+  }
+  :global(.tf-vt::view-transition-new(*.tf-move):only-child) {
+    animation: tf-in var(--dur-slow) var(--ease-out) both;
+  }
+  @keyframes tf-out {
+    to {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes tf-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+    }
   }
 </style>

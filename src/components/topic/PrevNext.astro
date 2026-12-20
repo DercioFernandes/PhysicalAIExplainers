@@ -8,12 +8,11 @@ interface Props {
 const { entry } = Astro.props;
 const topics = await getTopics();
 const i = topics.findIndex((t) => t.id === entry.id);
-const num = (t: Topic) => String(t.data.order).padStart(2, '0');
 
 // Hidden topics (e.g. the kitchen sink) are not in the sequence: offer the start of the series instead.
 const prev = i > 0 ? topics[i - 1] : undefined;
 const next = i === -1 ? topics[0] : i < topics.length - 1 ? topics[i + 1] : undefined;
-const nextLabel = i === -1 ? 'Start the series' : 'Next';
+const nextLabel = i === -1 ? 'Start the series' : 'Up next';
 ---
 
 {
@@ -21,25 +20,27 @@ const nextLabel = i === -1 ? 'Start the series' : 'Next';
     <nav class="prevnext" aria-label="Previous and next topics">
       {prev ? (
         <a class="prevnext__card prevnext__card--prev" href={topicHref(prev.id)} rel="prev">
-          <span class="prevnext__dir eyebrow">
-            <span aria-hidden="true">← </span>Previous
+          <span class="prevnext__dir">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" />
+            </svg>
+            Previous
           </span>
-          <span class="prevnext__title">
-            <span class="prevnext__num">{num(prev)}</span> {prev.data.title}
-          </span>
+          <span class="prevnext__title">{prev.data.title}</span>
         </a>
       ) : (
         <span class="prevnext__spacer" aria-hidden="true" />
       )}
       {next && (
         <a class="prevnext__card prevnext__card--next" href={topicHref(next.id)} rel="next">
-          <span class="prevnext__dir eyebrow">
+          <span class="prevnext__dir">
             {nextLabel}
-            <span aria-hidden="true"> →</span>
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M3 8h9.5M8.5 3.5 13 8l-4.5 4.5" />
+            </svg>
           </span>
-          <span class="prevnext__title">
-            <span class="prevnext__num">{num(next)}</span> {next.data.title}
-          </span>
+          <span class="prevnext__title">{next.data.title}</span>
+          {next.data.subtitle && <span class="prevnext__sub">{next.data.subtitle}</span>}
         </a>
       )}
     </nav>
@@ -49,18 +50,16 @@ const nextLabel = i === -1 ? 'Start the series' : 'Next';
 <style>
   .prevnext {
     display: grid;
-    gap: 0.9rem;
+    gap: 1rem;
     grid-template-columns: 1fr;
-  }
-  @media (min-width: 40em) {
-    .prevnext {
-      grid-template-columns: 1fr 1fr;
-    }
   }
   .prevnext__spacer {
     display: none;
   }
   @media (min-width: 40em) {
+    .prevnext {
+      grid-template-columns: 1fr 1fr;
+    }
     .prevnext__spacer {
       display: block;
     }
@@ -68,43 +67,68 @@ const nextLabel = i === -1 ? 'Start the series' : 'Next';
   .prevnext__card {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    padding: 1.1rem 1.25rem 1.2rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-m);
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 1.35rem 1.5rem 1.5rem;
+    border-radius: var(--radius-l);
+    background: var(--surface-canvas);
     color: var(--ink);
     text-decoration: none;
-    background: var(--paper);
     transition:
-      border-color var(--dur) var(--ease-out),
-      background-color var(--dur) var(--ease-out),
-      transform var(--dur) var(--ease-out);
+      transform var(--dur-slow) var(--ease-spring),
+      box-shadow var(--dur) var(--ease-out),
+      background-color var(--dur) var(--ease-out);
   }
   .prevnext__card:hover {
-    border-color: var(--accent);
-    background: var(--paper-2);
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lift);
+    background: var(--paper);
+  }
+  .prevnext__card:active {
+    transform: translateY(-1px);
+    transition-duration: var(--dur-fast);
   }
   .prevnext__card--next {
     text-align: right;
     align-items: flex-end;
   }
   .prevnext__dir {
-    color: var(--ink-3);
-  }
-  .prevnext__card:hover .prevnext__dir {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    font-size: var(--step--1);
+    font-weight: 600;
     color: var(--accent);
   }
-  .prevnext__title {
-    font-family: var(--font-serif);
-    font-size: var(--step-1);
-    font-weight: 600;
-    line-height: 1.2;
+  .prevnext__dir svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--dur) var(--ease-spring);
   }
-  .prevnext__num {
-    font-family: var(--font-mono);
-    font-size: 0.62em;
-    font-weight: 400;
-    color: var(--ink-3);
-    vertical-align: 0.2em;
+  .prevnext__card--prev:hover .prevnext__dir svg {
+    transform: translateX(-4px);
+  }
+  .prevnext__card--next:hover .prevnext__dir svg {
+    transform: translateX(4px);
+  }
+  .prevnext__title {
+    font-size: var(--step-1);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .prevnext__sub {
+    font-size: var(--step--1);
+    line-height: 1.45;
+    color: var(--ink-2);
+    text-wrap: pretty;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 </style>

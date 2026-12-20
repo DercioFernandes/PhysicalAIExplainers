@@ -22,7 +22,7 @@ const html = katex.renderToString(tex, { displayMode: display, throwOnError: fal
 <style>
   .math--display {
     position: relative; /* keeps KaTeX's absolutely positioned MathML inside the scroll box */
-    margin-block: 1.2em;
+    margin-block: 1.5em;
     overflow-x: auto;
     overflow-y: hidden;
     padding-block: 0.25em;
@@ -37,9 +37,9 @@ const html = katex.renderToString(tex, { displayMode: display, throwOnError: fal
       radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right / 0.85rem 100% no-repeat scroll;
   }
   .math--display:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-    border-radius: var(--radius-s);
+    outline: 3px solid color-mix(in srgb, var(--focus) 70%, transparent);
+    outline-offset: 4px;
+    border-radius: var(--radius-m);
   }
   /* The wrapper is the scroll container (it carries the hint and tabindex), so the
      global `.prose .katex-display` scroller is switched off inside it. */

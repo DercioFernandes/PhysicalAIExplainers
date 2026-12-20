@@ -8,11 +8,11 @@ interface Props {
 const { status } = Astro.props;
 const copy: Record<Exclude<Status, 'published'>, { label: string; body: string }> = {
   planned: {
-    label: 'Coming soon',
+    label: 'Coming soon.',
     body: 'This explainer is planned. The sections below are scaffolding, not content yet.',
   },
   draft: {
-    label: 'Work in progress',
+    label: 'Work in progress.',
     body: 'This explainer is in draft. Some sections are scaffolding and things may change.',
   },
 };
@@ -21,23 +21,22 @@ const c = status === 'published' ? null : copy[status];
 
 {
   c && (
-    <div class:list={['coming-soon', `coming-soon--${status}`]} role="note" aria-label={c.label}>
+    <div class:list={['coming-soon', `coming-soon--${status}`]} role="note" aria-label={c.label.replace(/\.$/, '')}>
       <span class="coming-soon__icon" aria-hidden="true">
         {status === 'planned' ? (
           <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3" />
-            <path d="M12 7.5V12l3 2" />
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 7.8V12l2.8 1.8" />
           </svg>
         ) : (
           <svg viewBox="0 0 24 24">
-            <path d="M4 20h4L19 9l-4-4L4 16v4z" />
-            <path d="M13.5 6.5l4 4" />
+            <path d="M5 19h3.5L18.5 9 15 5.5 5 15.5V19z" />
+            <path d="M13 7.5l3.5 3.5" />
           </svg>
         )}
       </span>
       <p>
-        <strong class="coming-soon__label">{c.label}</strong>
-        <span>{c.body}</span>
+        <strong class="coming-soon__label">{c.label}</strong> {c.body}
       </p>
     </div>
   )
@@ -46,60 +45,41 @@ const c = status === 'published' ? null : copy[status];
 <style>
   .coming-soon {
     display: flex;
-    gap: 0.85rem;
+    gap: 0.8rem;
     align-items: flex-start;
-    margin-top: 1.5rem;
-    padding: 0.9rem 1.1rem;
+    margin-top: 1.75rem;
+    padding: 0.9rem 1.15rem;
     border-radius: var(--radius-m);
-    font-family: var(--font-sans);
     font-size: var(--step--1);
-    line-height: 1.5;
+    line-height: 1.55;
     color: var(--ink-2);
-  }
-  .coming-soon--planned {
-    border: 1px dashed var(--rule-strong);
-    background: repeating-linear-gradient(
-      -45deg,
-      transparent 0 10px,
-      color-mix(in srgb, var(--paper-2) 70%, transparent) 10px 20px
-    );
+    background: var(--surface-canvas);
   }
   .coming-soon--draft {
-    border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
-    border-left: 3px solid var(--amber);
-    background: var(--amber-soft);
+    background: color-mix(in srgb, var(--amber-soft) 55%, var(--paper));
   }
   .coming-soon__icon {
     flex: none;
-    width: 1.4rem;
-    height: 1.4rem;
-    margin-top: 0.05rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: -0.1rem;
+    border-radius: 50%;
+    color: var(--accent);
+    background: var(--paper);
   }
   .coming-soon__icon svg {
-    width: 100%;
-    height: 100%;
+    width: 1.05rem;
+    height: 1.05rem;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 1.9;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .coming-soon--planned .coming-soon__icon {
-    color: var(--ink-3);
-  }
-  .coming-soon--draft .coming-soon__icon {
-    color: var(--amber);
-  }
   .coming-soon__label {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-weight: 650;
     color: var(--ink);
-  }
-  .coming-soon--draft .coming-soon__label {
-    color: var(--amber);
   }
 </style>

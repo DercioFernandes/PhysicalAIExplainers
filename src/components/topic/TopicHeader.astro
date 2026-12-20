@@ -1,7 +1,10 @@
 ---
-import DifficultyPips from '../site/DifficultyPips.astro';
-import StatusBadge from '../site/StatusBadge.astro';
-import { url, getTopics, allTags, type Topic } from '../../lib/topics';
+/**
+ * Topic header: a quiet way back, a big calm title, a readable lede, and the facts about
+ * the explainer as soft inline text. The h1 carries `view-transition-name: topic-<id>`, so it
+ * morphs from the landing-page card (which sets the same name) during page navigation.
+ */
+import { url, getTopics, allTags, difficultyLabel, difficultyLevel, statusLabel, type Topic } from '../../lib/topics';
 
 interface Props {
   entry: Topic;
@@ -11,38 +14,51 @@ const { entry } = Astro.props;
 const { title, subtitle, difficulty, status, readingTime, tags, order, hidden, updated } = entry.data;
 // Only link tags the home-page filter knows (used by at least one visible topic).
 const filterTags = new Set(allTags(await getTopics()));
-const number = String(order).padStart(2, '0');
+const level = difficultyLevel[difficulty];
 const updatedLabel = updated?.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 ---
 
 <header class="topic-header">
-  <p class="topic-header__eyebrow eyebrow">
-    <a href={url('/')} class="topic-header__back"><span aria-hidden="true">←</span> Topics</a>
-    <span class="topic-header__sep" aria-hidden="true">/</span>
-    {hidden ? <span>Style guide</span> : <span>Topic {number}</span>}
+  <p class="topic-header__crumb">
+    <a href={url('/')} class="topic-header__back">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      All topics
+    </a>
+    <span class="topic-header__part">{hidden ? 'Style guide' : `Topic ${order}`}</span>
   </p>
 
-  <h1 class="topic-header__title">{title}</h1>
+  <h1 class="topic-header__title" style={`view-transition-name: topic-${entry.id}`}>{title}</h1>
 
   {
     subtitle ? (
-      <p class="topic-header__subtitle">{subtitle}</p>
+      <p class="topic-header__lede">{subtitle}</p>
     ) : (
-      <p class="topic-header__subtitle is-empty">Subtitle coming soon</p>
+      <p class="topic-header__lede is-empty">Subtitle coming soon</p>
     )
   }
 
   <ul class="topic-header__meta" aria-label="About this explainer">
-    <li><DifficultyPips difficulty={difficulty} size="sm" /></li>
-    <li><StatusBadge status={status} size="sm" /></li>
-    <li class="topic-header__time">{readingTime} min read</li>
+    <li class="topic-header__difficulty" data-level={level}>
+      <span class="topic-header__bars" aria-hidden="true">
+        {[1, 2, 3].map((i) => <span class:list={{ 'is-on': i <= level }} />)}
+      </span>
+      <span><span class="visually-hidden">Difficulty: </span>{difficultyLabel[difficulty]}</span>
+    </li>
+    <li>{readingTime} min read</li>
     {
       updatedLabel && (
-        <li class="topic-header__time">
+        <li>
           Updated <time datetime={updated!.toISOString().slice(0, 10)}>{updatedLabel}</time>
         </li>
       )
     }
+    <li>
+      <span class:list={['topic-header__status', `topic-header__status--${status}`]}>
+        <span class="visually-hidden">Status: </span>{statusLabel[status]}
+      </span>
+    </li>
   </ul>
 
   {
@@ -64,88 +80,165 @@ const updatedLabel = updated?.toLocaleDateString('en-GB', { year: 'numeric', mon
 
 <style>
   .topic-header {
-    padding-block: clamp(2rem, 6vw, 4.5rem) 0;
+    padding-block: clamp(2.25rem, 7vw, 5rem) 0;
   }
-  .topic-header__eyebrow {
+
+  .topic-header__crumb {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.6em;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    font-size: var(--step--1);
+    font-weight: 600;
   }
   .topic-header__back {
-    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    margin-left: -0.55em;
+    padding: 0.35em 0.8em 0.35em 0.55em;
+    border-radius: var(--radius-pill);
+    color: var(--ink-2);
     text-decoration: none;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
+  }
+  .topic-header__back svg {
+    transition: transform var(--dur) var(--ease-spring);
   }
   .topic-header__back:hover {
-    text-decoration: underline;
+    background: var(--surface-canvas);
+    color: var(--ink);
   }
-  .topic-header__sep {
-    color: var(--rule-strong);
+  .topic-header__back:hover svg {
+    transform: translateX(-3px);
   }
+  .topic-header__part {
+    color: var(--accent);
+  }
+
   .topic-header__title {
-    margin-top: 0.9rem;
-    font-family: var(--font-serif);
+    margin-top: clamp(1rem, 2.5vw, 1.5rem);
+    font-family: var(--font-sans);
     font-size: var(--step-4);
-    font-weight: 600;
-    font-optical-sizing: auto;
+    font-weight: 780;
     line-height: 1.02;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.035em;
+    color: var(--ink);
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
-  .topic-header__subtitle {
-    margin-top: 1rem;
+
+  .topic-header__lede {
+    margin-top: clamp(1rem, 2.5vw, 1.4rem);
     max-width: 34em;
-    font-family: var(--font-serif);
     font-size: var(--step-1);
-    font-style: italic;
-    line-height: 1.4;
+    font-weight: 450;
+    line-height: 1.45;
     color: var(--ink-2);
     text-wrap: pretty;
   }
-  .topic-header__subtitle.is-empty {
+  .topic-header__lede.is-empty {
     color: var(--ink-3);
   }
+
   .topic-header__meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem 1.25rem;
+    gap: 0.5rem 0;
     margin-top: 1.6rem;
-    padding: 0.85rem 0;
+    padding: 0;
     list-style: none;
-    border-block: 1px solid var(--rule);
     font-size: var(--step--1);
-    color: var(--ink-2);
+    font-weight: 500;
+    color: var(--ink-3);
   }
   .topic-header__meta li {
     display: inline-flex;
     align-items: center;
+    gap: 0.5em;
   }
-  .topic-header__time {
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-3);
+  /* A soft dot between facts, never a rule. */
+  .topic-header__meta li + li::before {
+    content: '';
+    width: 3px;
+    height: 3px;
+    margin-inline: 0.85em;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
   }
+
+  .topic-header__bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 0.85em;
+  }
+  .topic-header__bars span {
+    width: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink-3) 30%, transparent);
+  }
+  .topic-header__bars span:nth-child(1) {
+    height: 45%;
+  }
+  .topic-header__bars span:nth-child(2) {
+    height: 72%;
+  }
+  .topic-header__bars span:nth-child(3) {
+    height: 100%;
+  }
+  .topic-header__bars span.is-on {
+    background: var(--accent);
+  }
+
+  .topic-header__status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2em 0.75em;
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .topic-header__status--published {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+  .topic-header__status--draft {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .topic-header__status--planned {
+    background: var(--surface-canvas);
+    color: var(--ink-2);
+  }
+
   .topic-header__tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 0.9rem;
-    margin-top: 0.8rem;
+    gap: 0.2rem 0.1rem;
+    margin: 0.9rem 0 0 -0.55em; /* pill padding overhangs; the text lines up with the column */
     padding: 0;
     list-style: none;
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
+    font-size: var(--step--1);
+    font-weight: 500;
   }
   .topic-header__tags a,
   .topic-header__tags span {
+    display: inline-block;
+    padding: 0.15em 0.55em;
+    border-radius: var(--radius-pill);
     color: var(--ink-3);
     text-decoration: none;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out);
   }
   .topic-header__tags a:hover {
+    background: var(--surface-canvas);
     color: var(--accent);
-    text-decoration: underline;
   }
 </style>

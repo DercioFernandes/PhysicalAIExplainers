@@ -40,10 +40,9 @@ const level = difficultyLevel[difficulty];
     gap: 2px;
   }
   .difficulty__pip {
-    width: 0.32em;
-    border-radius: 1px;
-    border: 1px solid var(--ink-3);
-    background: transparent;
+    width: 0.34em;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink-3) 30%, transparent);
   }
   /* Rising bars, like a signal meter */
   .difficulty__pip:nth-child(1) { height: 0.5em; }
@@ -51,6 +50,5 @@ const level = difficultyLevel[difficulty];
   .difficulty__pip:nth-child(3) { height: 1em; }
   .difficulty__pip.is-on {
     background: var(--accent);
-    border-color: var(--accent);
   }
 </style>

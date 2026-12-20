@@ -1,11 +1,20 @@
 ---
+/**
+ * Table of contents.
+ *   variant="rail"   sticky desktop column (>= 75em), with a small reading-progress ring.
+ *   variant="inline" a soft collapsible "Contents" panel above the body (< 75em). It opens and
+ *                    closes with a height animation (::details-content + interpolate-size, where
+ *                    supported; elsewhere it simply toggles) and closes after a link is chosen.
+ * The scroll-spy in TopicLayout sets aria-current on [data-toc-link]; a soft pill glides
+ * (spring easing) to whichever link is current.
+ */
 import type { MarkdownHeading } from 'astro';
 
 interface Props {
   headings: MarkdownHeading[];
   /** Add a final "References" entry pointing at #references. */
   hasReferences?: boolean;
-  /** "rail" = sticky desktop column; "inline" = collapsible box above the body (< 75em). */
+  /** "rail" = sticky desktop column; "inline" = collapsible panel above the body (< 75em). */
   variant?: 'rail' | 'inline';
 }
 
@@ -16,30 +25,22 @@ const items = headings
 if (hasReferences) items.push({ depth: 2, slug: 'references', text: 'References' });
 
 const list = items;
+const sections = list.filter((h) => h.depth === 2).length;
 ---
 
 {
   list.length > 0 &&
     (variant === 'rail' ? (
       <nav class="toc toc--rail" aria-label="Table of contents" data-toc>
-        <p class="toc__title eyebrow" aria-hidden="true">Contents</p>
-        <ol class="toc__list">
-          {list.map((h) => (
-            <li class:list={['toc__item', `toc__item--h${h.depth}`]}>
-              <a href={`#${h.slug}`} data-toc-link={h.slug}>
-                {h.text}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-    ) : (
-      <details class="toc toc--inline" data-toc-inline>
-        <summary class="toc__summary">
-          <span class="eyebrow">Contents</span>
-          <span class="toc__count">{list.length} sections</span>
-        </summary>
-        <nav aria-label="Table of contents" data-toc>
+        <p class="toc__title" aria-hidden="true">
+          <svg class="toc__ring" viewBox="0 0 20 20" width="18" height="18">
+            <circle class="toc__ring-track" cx="10" cy="10" r="8" />
+            <circle class="toc__ring-fill" cx="10" cy="10" r="8" pathLength="100" data-progress-ring />
+          </svg>
+          Contents
+        </p>
+        <div class="toc__track" data-toc-track>
+          <span class="toc__pill" aria-hidden="true" data-toc-pill />
           <ol class="toc__list">
             {list.map((h) => (
               <li class:list={['toc__item', `toc__item--h${h.depth}`]}>
@@ -49,18 +50,90 @@ const list = items;
               </li>
             ))}
           </ol>
+        </div>
+      </nav>
+    ) : (
+      <details class="toc toc--inline" data-toc-inline>
+        <summary class="toc__summary">
+          <span class="toc__summary-label">Contents</span>
+          <span class="toc__count">
+            {sections} {sections === 1 ? 'section' : 'sections'}
+          </span>
+          <svg class="toc__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </summary>
+        <nav aria-label="Table of contents" data-toc>
+          <div class="toc__track" data-toc-track>
+            <span class="toc__pill" aria-hidden="true" data-toc-pill />
+            <ol class="toc__list">
+              {list.map((h) => (
+                <li class:list={['toc__item', `toc__item--h${h.depth}`]}>
+                  <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </div>
         </nav>
       </details>
     ))
 }
 
 <script>
-  // Inline (< 75em) variant: close the disclosure once a section link is chosen.
+  // Inline (< 75em) variant: close the panel once a section link is chosen. It closes
+  // instantly (no height animation) so the browser scrolls to the heading using the
+  // final, collapsed layout instead of overshooting by the panel's height.
   document.querySelectorAll<HTMLDetailsElement>('details[data-toc-inline]').forEach((details) => {
     details.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('a[href^="#"]')) details.open = false;
+      if (!(e.target as HTMLElement).closest('a[href^="#"]')) return;
+      details.dataset.instant = '';
+      details.open = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => delete details.dataset.instant));
     });
   });
+
+  // The gliding "you are here" pill. It follows aria-current (set by the scroll-spy).
+  for (const track of document.querySelectorAll<HTMLElement>('[data-toc-track]')) {
+    const pill = track.querySelector<HTMLElement>('[data-toc-pill]');
+    if (!pill) continue;
+    const scroller = track.closest<HTMLElement>('.topic__rail-inner');
+    let visible = false;
+
+    const place = () => {
+      const current = track.querySelector<HTMLAnchorElement>('a[aria-current="true"]');
+      if (!current || track.offsetParent === null || track.offsetHeight === 0) {
+        pill.classList.remove('is-on');
+        visible = false;
+        return;
+      }
+      const t = track.getBoundingClientRect();
+      const r = current.getBoundingClientRect();
+      if (!visible) pill.classList.add('no-glide'); // first appearance: fade in place, don't fly in
+      pill.style.transform = `translate(${r.left - t.left}px, ${r.top - t.top}px)`;
+      pill.style.width = `${r.width}px`;
+      pill.style.height = `${r.height}px`;
+      if (!visible) {
+        void pill.offsetWidth;
+        pill.classList.remove('no-glide');
+      }
+      pill.classList.add('is-on');
+      visible = true;
+
+      // Keep the current entry in view when the rail itself scrolls (long contents lists).
+      if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+        const s = scroller.getBoundingClientRect();
+        if (r.top < s.top + 8) scroller.scrollBy({ top: r.top - s.top - 24, behavior: 'smooth' });
+        else if (r.bottom > s.bottom - 8) scroller.scrollBy({ top: r.bottom - s.bottom + 24, behavior: 'smooth' });
+      }
+    };
+
+    new MutationObserver(place).observe(track, { subtree: true, attributeFilter: ['aria-current'] });
+    new ResizeObserver(place).observe(track);
+    track.closest('details')?.addEventListener('toggle', place);
+    place();
+  }
 </script>
 
 <style>
@@ -70,79 +143,143 @@ const list = items;
     line-height: 1.35;
   }
   .toc__title {
-    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.6rem;
+    padding-left: 0.75rem;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .toc__ring {
+    flex: none;
+    transform: rotate(-90deg);
+  }
+  .toc__ring circle {
+    fill: none;
+    stroke-width: 2.6;
+  }
+  .toc__ring-track {
+    stroke: color-mix(in srgb, var(--ink-3) 22%, transparent);
+  }
+  .toc__ring-fill {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+  }
+
+  .toc__track {
+    position: relative;
+  }
+  .toc__pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: var(--radius-m); /* reads as a pill on one line, stays soft on two */
+    background: color-mix(in srgb, var(--accent-soft) 75%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform var(--dur-slow) var(--ease-spring),
+      width var(--dur-slow) var(--ease-spring),
+      height var(--dur-slow) var(--ease-spring),
+      opacity var(--dur) var(--ease-out);
+  }
+  .toc__pill.is-on {
+    opacity: 1;
+  }
+  .toc__pill.no-glide {
+    transition: opacity var(--dur) var(--ease-out);
   }
   .toc__list {
+    position: relative;
+    z-index: 1;
     margin: 0;
     padding: 0;
     list-style: none;
-    border-left: 1px solid var(--rule);
+  }
+  .toc__item + .toc__item {
+    margin-top: 1px;
   }
   .toc__item a {
     display: block;
-    margin-left: -1px;
-    padding: 0.32rem 0 0.32rem 0.9rem;
-    border-left: 2px solid transparent;
+    padding: 0.42rem 0.75rem;
+    border-radius: var(--radius-m);
     color: var(--ink-3);
     text-decoration: none;
-    transition:
-      color var(--dur) var(--ease-out),
-      border-color var(--dur) var(--ease-out);
+    transition: color var(--dur) var(--ease-out);
   }
   .toc__item--h3 a {
-    padding-left: 1.7rem;
+    margin-left: 0.85rem;
     font-size: 0.94em;
   }
   .toc__item a:hover {
     color: var(--ink);
   }
   .toc__item a[aria-current='true'] {
-    color: var(--accent);
-    border-left-color: var(--accent);
-    font-weight: 500;
+    color: var(--ink);
+    font-weight: 600;
   }
 
-  /* Inline (mobile / tablet) variant */
+  /* ---- Inline (mobile / tablet) variant ---- */
   .toc--inline {
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-m);
+    border-radius: var(--radius-l);
+    background: var(--surface-canvas);
+    interpolate-size: allow-keywords;
+  }
+  .toc--inline::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--dur-slow) var(--ease-out),
+      content-visibility var(--dur-slow) allow-discrete;
+  }
+  .toc--inline[open]::details-content {
+    height: auto;
+  }
+  .toc--inline[data-instant]::details-content {
+    transition: none;
   }
   .toc__summary {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.75rem 1rem;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.7rem 1.1rem 0.7rem 1.25rem;
+    border-radius: var(--radius-l);
     cursor: pointer;
     list-style: none;
-    border-radius: var(--radius-m);
+    -webkit-tap-highlight-color: transparent;
   }
   .toc__summary::-webkit-details-marker {
     display: none;
   }
-  .toc__summary .eyebrow {
-    color: var(--ink-2);
-  }
-  .toc__summary::after {
-    content: '';
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-left: 0.25rem;
-    border-right: 1.5px solid var(--ink-3);
-    border-bottom: 1.5px solid var(--ink-3);
-    transform: translateY(-25%) rotate(45deg);
-    transition: transform var(--dur) var(--ease-out);
-  }
-  .toc--inline[open] .toc__summary::after {
-    transform: translateY(15%) rotate(-135deg);
+  .toc__summary-label {
+    font-weight: 650;
+    color: var(--ink);
   }
   .toc__count {
     margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: var(--step--2);
     color: var(--ink-3);
   }
+  .toc__chevron {
+    flex: none;
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--dur-slow) var(--ease-spring);
+  }
+  .toc--inline[open] .toc__chevron {
+    transform: rotate(180deg);
+  }
   .toc--inline nav {
-    padding: 0 1rem 0.9rem;
+    padding: 0 0.6rem 0.8rem;
+  }
+  .toc--inline .toc__pill {
+    background: color-mix(in srgb, var(--accent-soft) 70%, var(--paper));
   }
 </style>
