@@ -40,11 +40,13 @@ const nav = [
             </li>
           ))
         }
+        {site.links.simDemo && (
         <li>
           <a href={site.links.simDemo} rel="noopener" target="_blank">
             Sim demo<span class="ext" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span>
           </a>
         </li>
+        )}
       </ul>
       </div>
     </nav>
@@ -76,11 +78,13 @@ const nav = [
             </li>
           ))
         }
+        {site.links.simDemo && (
         <li style={`--i: ${nav.length}`}>
           <a href={site.links.simDemo} rel="noopener" target="_blank">
             Sim demo<span class="ext" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span>
           </a>
         </li>
+        )}
       </ul>
     </nav>
   </div>
@@ -496,8 +500,7 @@ const nav = [
       top: 100%;
       left: 0;
       right: 0;
-      background: color-mix(in srgb, var(--paper) 97%, transparent);
-      backdrop-filter: blur(16px);
+      background: var(--paper);
       box-shadow: 0 24px 40px -28px color-mix(in srgb, var(--ink) 60%, transparent);
       border-radius: 0 0 var(--radius-l) var(--radius-l);
       transform-origin: top;

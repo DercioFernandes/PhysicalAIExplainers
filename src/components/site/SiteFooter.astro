@@ -15,7 +15,7 @@ const year = new Date().getFullYear();
       <li><a href={url('/about/')}>About</a></li>
       <li><a href={site.links.portfolio} rel="noopener">Portfolio</a></li>
       <li><a href={site.links.github} rel="noopener">GitHub</a></li>
-      <li><a href={site.links.simDemo} rel="noopener">Robot sim demo</a></li>
+      {site.links.simDemo && <li><a href={site.links.simDemo} rel="noopener">Robot sim demo</a></li>}
     </ul>
   </div>
 </footer>

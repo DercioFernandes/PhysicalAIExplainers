@@ -94,3 +94,9 @@
 .la-vec {
   grid-column: 1 / -1;
 }
+
+/* A single readout that should take the whole row (long labels never wrap into two lines). */
+.la-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

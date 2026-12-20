@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { Playground, Readout, Segmented, Slider, Stage, colors, fmt } from '../../kit';
-import { CountGrid, LegendRow } from './CountGrid';
+import { CountGrid, LegendRow, TILE_A, TILE_B } from './CountGrid';
 import type { Focus } from './CountGrid';
 
 const SUNNY_RAIN = 0.1; // it rains on 1 in 10 sunny-morning days
@@ -80,10 +80,10 @@ export default function RainyDays() {
       }
     >
       <Stage x={[0, 16]} y={[0, 10]} aspect={1.6} compactAspect={1.3} grid={false} axes={false} ticks={false} label={`100 days: ${cloudy} cloudy, ${rain} with rain`}>
-        <CountGrid counts={{ a: cloudy, aMarked: rc, bMarked: rs }} focus={focus} fillA={colors.teal} fillB={colors.ink3} opacityA={0.5} opacityB={0.2} />
-        <LegendRow y={7.6} swatch={{ fill: colors.teal, opacity: 0.5 }} text="cloudy morning" />
-        <LegendRow y={6.2} swatch={{ fill: colors.ink3, opacity: 0.2 }} text="sunny morning" />
-        <LegendRow y={4.8} swatch={{ fill: colors.ink3, opacity: 0.1 }} text="it rained" dot />
+        <CountGrid counts={{ a: cloudy, aMarked: rc, bMarked: rs }} focus={focus} fillA={colors.teal} fillB={colors.ink3} opacityA={TILE_A} opacityB={TILE_B} />
+        <LegendRow y={7.6} swatch={{ fill: colors.teal, opacity: TILE_A }} text="cloudy morning" />
+        <LegendRow y={6.2} swatch={{ fill: colors.ink3, opacity: TILE_B }} text="sunny morning" />
+        <LegendRow y={4.8} swatch={{ fill: colors.ink3, opacity: 0 }} text="it rained" dot />
       </Stage>
     </Playground>
   );

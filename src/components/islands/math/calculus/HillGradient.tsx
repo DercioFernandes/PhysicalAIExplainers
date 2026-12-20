@@ -4,7 +4,7 @@
  * Drag the robot anywhere; press "Step downhill" to walk against the arrow (a preview of Optimization).
  */
 import { useState } from 'react';
-import { Button, Handle, Playground, Readout, Segment, Stage, Toggle, Vector, colors, fmt, springs, useSpring2D, useStage } from '../../kit';
+import { Button, Handle, Label, Playground, Readout, Segment, Stage, Toggle, Vector, colors, fmt, springs, useSpring2D, useStage } from '../../kit';
 import type { Vec2 } from '../../kit';
 import { useNarrow } from './shared';
 
@@ -85,8 +85,15 @@ export default function HillGradient() {
         </>
       }
     >
-      <Stage x={X} y={[-2.5, 2.5]} aspect="equal" compactAspect="equal" xStep={1} ticks={false} label="A hill seen from above, with height lines and a robot you can drag" xLabel="east" yLabel="north">
+      <Stage x={X} y={[-2.5, 2.5]} aspect="equal" compactAspect="equal" xStep={1} ticks={false} label="A hill seen from above, with height lines and a robot you can drag">
         <Contours />
+        {/* Direction names drawn above the height lines, with a halo, so the rings never cut through them. */}
+        <Label at={{ x: X[1], y: 0 }} offset={[-6, -14]} anchor="end" color={colors.ink2} size={14}>
+          east
+        </Label>
+        <Label at={{ x: 0, y: 2.5 }} offset={[8, 14]} anchor="start" color={colors.ink2} size={14}>
+          north
+        </Label>
         {!atTop && parts && (
           <>
             <Segment from={shown} to={{ x: shown.x + gs.x * ARROW, y: shown.y }} color={colors.teal} width={3} />

@@ -231,6 +231,11 @@ It's `hidden: true`, so it's built but not linked anywhere and not indexed. Chec
 Interactive figures are React components ("islands"). The page ships as plain HTML; an island's JavaScript only
 downloads when it is needed.
 
+**Use the widget kit** in `src/components/islands/kit/` (read its `README.md`): springs, a `Stage` with world
+coordinates, draggable `Handle`s (mouse, touch, keyboard), shapes, sliders/toggles, and `Playground` with a live
+Explain sentence. The math lessons in `src/components/islands/math/<topic>/` are worked examples, and `DESIGN.md`
+holds the visual rules.
+
 1. Create the component in `src/components/islands/`, e.g. `Pendulum.tsx`. Read colors from CSS variables
    (`var(--accent)`, `var(--ink)`, ...) so it follows light and dark mode for free. See `DemoSlider.tsx`.
 2. Import it in the topic file (imports go right after the frontmatter) and wrap it in `<InteractiveSlot>`:
@@ -359,6 +364,6 @@ build command `npm run build`, output directory `dist`, environment variables `N
   `[data-theme='dark']`. Components only use these variables, so changing a token restyles both modes.
   Layout widths (`--measure`, `--margin-col`, `--toc-col`, `--col-gap`) are tokens too.
 - **Theme toggle:** follows the OS preference until the reader picks one; the choice is saved in `localStorage`.
-- **Site title, author, landing intro, GitHub and sim demo links:** `src/site.config.ts`. The landing intro and the
-  sim demo URL are placeholders.
+- **Site title, author, landing intro, GitHub, portfolio and sim demo links:** `src/site.config.ts`. While
+  `links.simDemo` is an empty string, every sim demo link (header, footer, about card) is hidden.
 - **About page:** `src/pages/about.astro`.

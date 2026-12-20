@@ -30,7 +30,6 @@ const totalMinutes = topics.reduce((sum, t) => sum + t.data.readingTime, 0);
         </p>
         <p class="path-meta">
           {topics.length} topics · about {Math.round(totalMinutes / 60 * 10) / 10} hours of reading in total.
-          <span class="placeholder-note">Placeholder copy: edit in src/pages/path.astro.</span>
         </p>
       </div>
     </header>
@@ -120,9 +119,6 @@ const totalMinutes = topics.reduce((sum, t) => sum + t.data.readingTime, 0);
     font-size: var(--step--1);
     color: var(--ink-3);
     line-height: 1.6;
-  }
-  .placeholder-note {
-    display: block;
   }
   .narrow-note {
     display: block;

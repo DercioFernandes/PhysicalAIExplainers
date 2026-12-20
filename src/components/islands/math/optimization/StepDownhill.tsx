@@ -3,7 +3,7 @@
  * The step-size slider (learning rate) shows crawl, steady, perfect, bouncing and running away.
  * Numbers match the lesson text: from 0 with step size 0.1 → 0.6 → 1.08 → 1.46 → 1.77.
  */
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Button, FunctionPlot, Handle, Label, Playground, Slider, Stage, colors, fmt, useReducedMotion, useSpring } from '../../kit';
 import { bowl1, bowl1d, descend1D } from './lib';
 import { Num, PathBall, PlayIcon, nice, useTicker } from './parts';
@@ -25,6 +25,7 @@ export default function StepDownhill() {
   const [gen, setGen] = useState(0);
   const [playing, setPlaying] = useState(false);
   const reduced = useReducedMotion();
+  const pathId = useId();
 
   const ws = useMemo(() => descend1D(bowl1d, w0, lr, MAX_STEPS, 200), [w0, lr]);
   const pts = useMemo(() => ws.map((w) => ({ x: w, y: bowl1(w) })), [ws]);
@@ -117,14 +118,19 @@ export default function StepDownhill() {
       }
       readouts={
         <>
-          <Num label="Steps taken" value={k} decimals={0} />
-          <Num label="Score" value={loss} color={colors.accent} big />
-          <ol className="opt-path" aria-label="Where the ball has been">
+          <Num label="Steps taken" value={k} decimals={0} live={playing} />
+          <Num label="Score" value={loss} color={colors.accent} big live={playing} />
+          <div className="opt-path-wrap">
+          <span className="kit-readout__label" id={pathId}>
+            Where the ball has been
+          </span>
+          <ol className="opt-path" aria-labelledby={pathId}>
             {shown.length > 7 && <li>…</li>}
             {chips.map((v, i) => (
               <li key={`${gen}-${shown.length - chips.length + i}`}>{nice(v)}</li>
             ))}
           </ol>
+          </div>
         </>
       }
     >

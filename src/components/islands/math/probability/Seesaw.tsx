@@ -3,7 +3,7 @@
  * a stack's size is how likely that number is. Slide the triangle until the seesaw is level:
  * that spot is the expected value.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Handle, Label, Playground, Readout, Segment, Stage, Toggle, clamp, colors, fmt, springs, useSpring, useSpringArray, useStage } from '../../kit';
 
@@ -68,7 +68,15 @@ export default function Seesaw() {
 
   const mean = pos.reduce((s, p, i) => s + WEIGHTS[i] * p, 0) / TOTAL_W;
   const torque = pos.reduce((s, p, i) => s + WEIGHTS[i] * (p - pivot), 0);
+  // Close enough counts as level, and then the triangle springs onto the exact balance point,
+  // so the sentence and the readouts only ever show one number.
   const balanced = Math.abs(mean - pivot) < 0.051;
+  useEffect(() => {
+    if (balanced && pivot !== mean) setPivot(mean);
+  }, [balanced, pivot, mean]);
+  // 5.5 stays "5.5"; 5.5833… shows as "5.58".
+  const nice = (v: number) => (Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? fmt(v, 1) : fmt(v, 2));
+  const pivotDecimals = Math.abs(pivot * 10 - Math.round(pivot * 10)) < 1e-6 ? 1 : 2;
   // Heavier on the right (torque > 0) means the right end goes down: a clockwise (negative) tilt.
   const angle = balanced ? 0 : -clamp(torque * 0.03, -TILT_MAX, TILT_MAX);
 
@@ -92,19 +100,19 @@ export default function Seesaw() {
       explain={
         balanced ? (
           <>
-            Level! It balances at <b>{fmt(pivot, 1)}</b>. That is the average: <b>{formula} = {fmt(mean, 2)}</b>.
+            Level! It balances at <b>{nice(mean)}</b>. That is the average: <b>{formula} = {nice(mean)}</b>.
           </>
         ) : (
           <>
-            The triangle is at <b>{fmt(pivot, 1)}</b> and the seesaw tips to the <b>{side}</b>: there is more weight on that side. Slide the triangle toward the {side} until it is level.
+            The triangle is at <b>{nice(pivot)}</b> and the seesaw tips to the <b>{side}</b>: there is more weight on that side. Slide the triangle toward the {side} until it is level.
           </>
         )
       }
       controls={<Toggle label="Show the balance point" checked={hint} onChange={setHint} color={colors.ink} />}
       readouts={
         <>
-          <Readout label="Triangle at" value={pivot} decimals={1} color={colors.teal} />
-          <Readout label="Balance point (average)" value={hint || balanced ? mean : null} decimals={2} color={colors.accent} fallback="find it" />
+          <Readout label="Triangle at" value={pivot} decimals={pivotDecimals} color={colors.teal} />
+          <Readout label="Balance point (average)" value={hint || balanced ? mean : null} decimals={nice(mean).split('.')[1]?.length ?? 0} color={colors.accent} fallback="find it" />
         </>
       }
     >
@@ -113,7 +121,7 @@ export default function Seesaw() {
         {hint && <Segment from={{ x: markX, y: -2.1 }} to={{ x: markX, y: 3.2 }} color={colors.accent} dashed width={1.75} />}
         {hint && (
           <Label at={{ x: markX, y: 3.2 }} offset={[6, 4]} anchor="start" color={colors.accent} size={13}>
-            balance {fmt(mean, 2)}
+            balance <tspan className="kit-label--mono">{nice(mean)}</tspan>
           </Label>
         )}
         <Fulcrum x={pv} />
@@ -148,7 +156,7 @@ export default function Seesaw() {
           bigStep={1}
           color={colors.teal}
           label="Triangle under the seesaw"
-          valueText={(v) => `at ${fmt(v.x, 1)}`}
+          valueText={(v) => `at ${nice(v.x)}`}
         />
       </Stage>
     </Playground>

@@ -14,7 +14,7 @@ export const site = {
   links: {
     github: 'https://github.com/DercioFernandes',
     portfolio: 'https://derciofernandes.vercel.app/',
-    // Placeholder: link to your separate robot sim demo project.
-    simDemo: 'https://example.com/robot-sim-demo',
+    // Link to your separate robot sim demo project. Empty string hides every sim demo link.
+    simDemo: '' as string,
   },
 } as const;

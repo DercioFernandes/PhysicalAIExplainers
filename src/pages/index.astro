@@ -9,6 +9,7 @@ import { getTopics, allTags, url } from '../lib/topics';
 const topics = await getTopics();
 const tags = allTags(topics);
 const published = topics.filter((t) => t.data.status === 'published').length;
+const drafts = topics.filter((t) => t.data.status === 'draft').length;
 const tracks = [
   {
     id: 'math',
@@ -39,7 +40,7 @@ const tracks = [
         <a class="btn btn--soft" href="#topics-title">Browse all topics</a>
       </div>
       <p class="hero__stats">
-        {topics.length} topics, {published} published so far, new ones as they are written.
+        {topics.length} topics: {published > 0 && `${published} published, `}{drafts} drafts you can already read, the rest on the way.
       </p>
     </div>
     <div class="hero__figure">

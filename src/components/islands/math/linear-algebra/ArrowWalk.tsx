@@ -32,6 +32,26 @@ function Star({ at, found }: { at: Vec2; found: boolean }) {
   );
 }
 
+/**
+ * The "3 right" label for the sideways leg, which lies on the x-axis. The axis numbers sit just below
+ * that line, so the label goes on a free side: above the axis when the arrow points down, else below
+ * the axis numbers (above would sit on the arrow or the handle). It also keeps clear of the y-axis
+ * (whose numbers sit on its left) and of the "start" label.
+ */
+function SidewaysLabel({ x, shownX, upY }: { x: number; shownX: number; upY: number }) {
+  const st = useStage();
+  const text = `${nice(Math.abs(x), 0)} ${x > 0 ? 'right' : 'left'}`;
+  const halfW = (text.length * 14 * 0.56) / 2; // rough text width at 14px
+  const gap = x < 0 ? 26 : 8;
+  const d = Math.max(Math.abs(shownX / 2) * st.unit.x, gap + halfW);
+  const side = x < 0 ? -1 : 1;
+  return (
+    <Label at={{ x: 0, y: 0 }} offset={[side * d, upY < 0 ? -15 : 36]} color={colors.ink2} size={14}>
+      <tspan className="kit-label--mono">{nice(Math.abs(x), 0)}</tspan> {x > 0 ? 'right' : 'left'}
+    </Label>
+  );
+}
+
 export default function ArrowWalk() {
   const [p, setP] = useState<Vec2>({ x: 3, y: 2 });
   const [si, setSi] = useState(0);
@@ -78,11 +98,7 @@ export default function ArrowWalk() {
         {/* the walk: sideways first, then up */}
         <Segment from={{ x: 0, y: 0 }} to={{ x: shown.x, y: 0 }} dashed color={colors.ink3} />
         <Segment from={{ x: shown.x, y: 0 }} to={shown} dashed color={colors.ink3} />
-        {Math.abs(p.x) >= 1 && (
-          <Label at={{ x: shown.x / 2, y: 0 }} offset={[0, shown.y >= 0 ? 16 : -16]} color={colors.ink2} size={14}>
-            {nice(Math.abs(p.x), 0)} {p.x > 0 ? 'right' : 'left'}
-          </Label>
-        )}
+        {Math.abs(p.x) >= 1 && <SidewaysLabel x={p.x} shownX={shown.x} upY={p.y} />}
         {Math.abs(p.y) >= 1 && (
           <Label
             at={{ x: shown.x, y: shown.y / 2 }}
@@ -91,10 +107,11 @@ export default function ArrowWalk() {
             color={colors.ink2}
             size={14}
           >
-            {nice(Math.abs(p.y), 0)} {p.y > 0 ? 'up' : 'down'}
+            <tspan className="kit-label--mono">{nice(Math.abs(p.y), 0)}</tspan> {p.y > 0 ? 'up' : 'down'}
           </Label>
         )}
-        <Label at={{ x: 0, y: 0 }} offset={[-10, -14]} anchor="end" color={colors.ink2} size={13}>
+        {/* "start" sits above the origin on the side the arrow is not going to. */}
+        <Label at={{ x: 0, y: 0 }} offset={[p.x < 0 ? 10 : -10, -14]} anchor={p.x < 0 ? 'start' : 'end'} color={colors.ink2} size={13}>
           start
         </Label>
         <Vector to={shown} animate={false} width={3.5} />

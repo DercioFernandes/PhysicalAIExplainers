@@ -75,8 +75,8 @@ export default function DotAgree() {
       }
       readouts={
         <>
-          <Readout label="Agreement (dot product)" value={d} decimals={0} color={shadowColor} big />
-          <Readout label="Angle between them" value={deg} decimals={0} units="°" />
+          <Readout label="Dot product" value={d} decimals={0} color={shadowColor} big />
+          <Readout label="Angle" value={deg} decimals={0} units="°" />
           <Readout label="Shadow length" value={(d / len(b))} decimals={2} />
         </>
       }

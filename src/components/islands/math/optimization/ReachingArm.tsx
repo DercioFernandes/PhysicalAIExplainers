@@ -133,9 +133,9 @@ export default function ReachingArm() {
       }
       readouts={
         <>
-          <Num label="Distance to target" value={dist} color={colors.teal} big />
-          <Num label="Shoulder" value={deg(q[0])} decimals={0} units="°" />
-          <Num label="Elbow" value={deg(q[1])} decimals={0} units="°" />
+          <Num label="Distance to target" value={dist} color={colors.teal} big live={on && !settled} />
+          <Num label="Shoulder" value={deg(q[0])} decimals={0} units="°" live={on && !settled} />
+          <Num label="Elbow" value={deg(q[1])} decimals={0} units="°" live={on && !settled} />
         </>
       }
     >

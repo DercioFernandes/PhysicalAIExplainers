@@ -182,12 +182,14 @@ export function nice(v: number, d = 2) {
 }
 
 /**
- * A kit Readout fed the value already rounded to the digits it shows. The kit's number spring
- * ignores target changes smaller than half a shown digit, so a value creeping in tiny steps
- * (a ball settling) could otherwise display a stale last digit.
+ * A kit Readout fed the value already rounded to the digits it shows (so the counting animation
+ * always lands on exactly the digits the sentence shows).
  */
-export function Num(props: ReadoutProps) {
+export function Num({ live = false, ...props }: ReadoutProps & { live?: boolean }) {
   const d = props.decimals ?? 2;
   const v = props.value;
-  return <Readout {...props} value={v === null || !Number.isFinite(v) ? v : Number(v.toFixed(d))} />;
+  // `live`: a simulation is running, so show the exact value every frame (no counting), keeping the
+  // readout in step with the explain sentence.
+  return <Readout {...props} spring={live ? LIVE : props.spring} value={v === null || !Number.isFinite(v) ? v : Number(v.toFixed(d))} />;
 }
+const LIVE = { immediate: true };

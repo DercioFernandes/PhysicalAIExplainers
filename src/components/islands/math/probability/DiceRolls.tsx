@@ -114,7 +114,7 @@ export default function DiceRolls() {
             <Bars xs={FACES} heights={shown} width={0.62} highlight={last} color={colors.accent} opacity={0.8} />
             <Segment from={{ x: 0.35, y: 1 / 6 }} to={{ x: 6.65, y: 1 / 6 }} color={colors.ink} dashed width={1.75} />
             <Label at={{ x: 6.6, y: 1 / 6 }} offset={[0, -12]} anchor="end" color={colors.ink} size={13}>
-              1 in 6
+              <tspan className="kit-label--mono">1</tspan> in <tspan className="kit-label--mono">6</tspan>
             </Label>
             {FACES.map((f, i) => (
               <DieFace key={f} x={f} y={api.fromPx(0, api.plot.bottom + 21).y} value={f} size={api.compact ? 20 : 24} fill={i === last ? colors.accentSoft : colors.canvas} />

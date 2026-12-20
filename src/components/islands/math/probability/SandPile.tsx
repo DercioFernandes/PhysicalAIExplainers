@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from 'react';
 import { FunctionPlot, Playground, Slider, Stage, Toggle, colors, fmt, springs, useSpring, useSpringArray, useStage } from '../../kit';
-import { gauss, mulberry32, normalPdf } from './lib';
+import { AXIS_NAME_PAD, AxisNameBelow, gauss, mulberry32, normalPdf } from './lib';
 
 const X0 = 0;
 const X1 = 6.5;
@@ -72,7 +72,7 @@ export default function SandPile() {
       explain={
         <>
           <b>{n}</b> pushes, sorted into buckets <b>{fmt(w, 2)} m</b> wide. {best.tied ? 'One of the biggest piles' : 'The biggest pile'} is between <b>{fmt(best.lo, 2)}</b> and <b>{fmt(best.hi, 2)} m</b>,
-          with <b>{best.count}</b> of the {n} stops. {smooth ? 'Lots of grains and thin buckets: the pile has become a smooth hill.' : n < 200 ? 'Few grains: the pile is spiky and changes a lot.' : 'Thinner buckets and more grains make the outline smoother.'}
+          with <b>{best.count}</b> of the {n} stops. {smooth ? 'Lots of grains and thin buckets: the pile has become a smooth shape with two humps.' : n < 200 ? 'Few grains: the pile is spiky and changes a lot.' : 'Thinner buckets and more grains make the outline smoother.'}
         </>
       }
       controls={
@@ -83,9 +83,10 @@ export default function SandPile() {
         </>
       }
     >
-      <Stage x={[X0, X1]} y={[0, yTop]} aspect={16 / 8} compactAspect={1.2} xStep={1} yStep={yTop > 1.6 ? 0.5 : 0.2} xLabel="where it stopped (m)" label={`A pile of ${n} stopping spots in buckets ${fmt(w, 2)} metres wide`}>
+      <Stage x={[X0, X1]} y={[0, yTop]} aspect={16 / 8} compactAspect={1.2} xStep={1} yStep={yTop > 1.6 ? 0.5 : 0.2} padding={{ bottom: AXIS_NAME_PAD }} label={`A pile of ${n} stopping spots in buckets ${fmt(w, 2)} metres wide`}>
         <Pile ys={shown} />
         {curve && <FunctionPlot f={density} color={colors.ink} width={2.5} />}
+        <AxisNameBelow>where it stopped (m)</AxisNameBelow>
       </Stage>
     </Playground>
   );

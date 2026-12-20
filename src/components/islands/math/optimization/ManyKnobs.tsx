@@ -24,11 +24,12 @@ const ZERO = () => new Array(BUMPS.length + 1).fill(0) as number[];
 
 function KnobStrip({ k }: { k: number[] }) {
   const W = 360;
-  const H = 74;
+  const H = 66;
   const bw = W / k.length;
-  const mid = 34;
+  const mid = 33;
   return (
-    <svg className="opt-knobs" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`The 9 knobs: ${k.map((v) => fmt(v, 1)).join(', ')}`}>
+    <div className="opt-knobs">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`The 9 knobs: ${k.map((v) => fmt(v, 1)).join(', ')}`}>
       <line x1={8} x2={W - 8} y1={mid} y2={mid} stroke="var(--ink-3)" strokeOpacity={0.4} />
       {k.map((v, i) => {
         const h = Math.max(-28, Math.min(28, v * 12));
@@ -45,12 +46,12 @@ function KnobStrip({ k }: { k: number[] }) {
           />
         );
       })}
-      {k.map((_, i) => (
-        <text key={i} x={i * bw + bw / 2} y={H - 4} textAnchor="middle">
-          {i === 0 ? 'lift' : i}
-        </text>
-      ))}
     </svg>
+      {/* Names in HTML (not SVG text), so they stay a readable size however small the strip is drawn. */}
+      <div className="opt-knobs__names" aria-hidden="true">
+        {k.map((_, i) => (i === 0 ? <span key={i}>lift</span> : <span key={i} className="kit-num">{i}</span>))}
+      </div>
+    </div>
   );
 }
 
@@ -126,7 +127,7 @@ export default function ManyKnobs() {
       }
       readouts={
         <>
-          <Num label="Score" value={loss} decimals={3} color={colors.accent} big />
+          <Num label="Score" value={loss} decimals={3} color={colors.accent} big live={train && !settled} />
           <KnobStrip k={k} />
         </>
       }

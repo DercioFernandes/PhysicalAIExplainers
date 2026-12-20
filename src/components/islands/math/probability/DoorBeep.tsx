@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { Playground, Readout, Segmented, Slider, Stage, colors, fmt } from '../../kit';
-import { CountGrid, LegendRow } from './CountGrid';
+import { CountGrid, LegendRow, TILE_A, TILE_B } from './CountGrid';
 import type { Focus } from './CountGrid';
 
 const HIT = 0.9; // the detector beeps at 9 in 10 doors
@@ -61,10 +61,10 @@ export default function DoorBeep() {
       }
     >
       <Stage x={[0, 16]} y={[0, 10]} aspect={1.6} compactAspect={1.3} grid={false} axes={false} ticks={false} label={`100 hallway stops: ${doors} doors, ${beeps} beeps, ${bd} of them at doors`}>
-        <CountGrid counts={{ a: doors, aMarked: bd, bMarked: bw }} focus={focus} fillA={colors.teal} fillB={colors.ink3} opacityA={0.5} opacityB={0.2} />
-        <LegendRow y={7.6} swatch={{ fill: colors.teal, opacity: 0.5 }} text="a door" />
-        <LegendRow y={6.2} swatch={{ fill: colors.ink3, opacity: 0.2 }} text="a wall" />
-        <LegendRow y={4.8} swatch={{ fill: colors.ink3, opacity: 0.1 }} text="it beeped" dot />
+        <CountGrid counts={{ a: doors, aMarked: bd, bMarked: bw }} focus={focus} fillA={colors.teal} fillB={colors.ink3} opacityA={TILE_A} opacityB={TILE_B} />
+        <LegendRow y={7.6} swatch={{ fill: colors.teal, opacity: TILE_A }} text="a door" />
+        <LegendRow y={6.2} swatch={{ fill: colors.ink3, opacity: TILE_B }} text="a wall" />
+        <LegendRow y={4.8} swatch={{ fill: colors.ink3, opacity: 0 }} text="it beeped" dot />
       </Stage>
     </Playground>
   );

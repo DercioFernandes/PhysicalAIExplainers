@@ -119,3 +119,21 @@ export function DieFace({ x, y, value, size, color = colors.ink, fill = colors.c
     </g>
   );
 }
+
+/** Bottom padding (px) that leaves room for <AxisNameBelow> under the tick numbers. */
+export const AXIS_NAME_PAD = 46;
+
+/**
+ * The x-axis name drawn under the tick numbers (right-aligned), instead of the kit's spot just above
+ * the axis, where bars and filled areas would cover it. Pair with `padding={{ bottom: AXIS_NAME_PAD }}`.
+ */
+export function AxisNameBelow({ children }: { children: string }) {
+  const st = useStage();
+  return (
+    <g className="kit-axis-name" aria-hidden="true">
+      <text x={st.plot.right} y={st.plot.bottom + 38} textAnchor="end">
+        {children}
+      </text>
+    </g>
+  );
+}

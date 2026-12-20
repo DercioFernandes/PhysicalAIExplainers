@@ -5,7 +5,7 @@
  *   - <WarpedGrid>: the grid after a 2×2 matrix has been applied
  *   - <House>: a little house (with an off-centre door, so mirror flips are visible)
  *   - <VecReadout>: a readout for a pair of numbers, "(3, 2)", that counts like <Readout>
- *   - <MatrixView>: a 2×2 matrix in HTML, first column green-teal, second column blue
+ *   - <MatrixView>: a 2×2 matrix in HTML, first column teal, second column blue
  */
 import { useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';

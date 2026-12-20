@@ -25,6 +25,14 @@ interface Tile {
 }
 
 const TOTAL = 100;
+
+/**
+ * Tile opacities. Measured on --surface-canvas, both tiles stay at least 3:1 (non-text graphics):
+ * A (colors.teal) 4.1:1 light / 6.7:1 dark, B (colors.ink3) 3.3:1 light / 4.8:1 dark.
+ * The mark dot gets a canvas-coloured ring so it stands out on either tile.
+ */
+export const TILE_A = 0.8;
+export const TILE_B = 0.7;
 const AREA = 10; // tiles live in a 10 × 10 world square starting at (0, 0)
 
 function tilesFor(c: GridCounts): Tile[] {
@@ -106,7 +114,7 @@ export function CountGrid({ counts, focus, fillA, fillB, opacityA = 0.55, opacit
           fill={kind === 'a' ? fillA : fillB}
           fillOpacity={kind === 'a' ? opacityA : opacityB}
         />
-        {isMarked && <circle cx={cx} cy={cy} r={size * 0.26} fill={colors.accent} />}
+        {isMarked && <circle cx={cx} cy={cy} r={size * 0.3} fill={colors.accent} stroke={colors.canvas} strokeWidth={Math.max(1.25, size * 0.06)} />}
       </g>,
     );
   }
@@ -121,7 +129,7 @@ export function LegendRow({ y, swatch, text, dot = false }: { y: number; swatch:
   return (
     <g>
       <rect x={x} y={py - sz / 2} width={sz} height={sz} rx={sz * 0.24} fill={swatch.fill} fillOpacity={swatch.opacity} />
-      {dot && <circle cx={x + sz / 2} cy={py} r={sz * 0.26} fill={colors.accent} />}
+      {dot && <circle cx={x + sz / 2} cy={py} r={sz * (swatch.opacity > 0 ? 0.3 : 0.36)} fill={colors.accent} stroke={colors.canvas} strokeWidth={Math.max(1.25, sz * 0.06)} />}
       <text className="kit-label" x={x + sz + 8} y={py} fill={colors.ink2} fontSize={st.compact ? 13 : 15} fontWeight={600} dominantBaseline="middle">
         {text}
       </text>

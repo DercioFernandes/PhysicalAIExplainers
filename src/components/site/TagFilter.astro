@@ -25,7 +25,7 @@ const { tags, listId, total, noun = 'topics' } = Astro.props;
     {
       tags.map((tag) => (
         <button type="button" class="tag-filter__chip" data-tag={tag} aria-pressed="false">
-          {tag}
+          {tag.replace(/-/g, ' ')}
         </button>
       ))
     }

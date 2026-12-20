@@ -81,7 +81,7 @@ export default function DiceSum() {
         <Bars xs={TOTALS} heights={shown} width={0.78} highlight={rollTotal !== null ? rollTotal - 1 : null} color={colors.accent} opacity={0.75} />
         {bell && n > 1 && <FunctionPlot f={(x) => normalPdf(x, 3.5 * n, Math.sqrt((n * 35) / 12))} color={colors.ink} width={2.5} />}
         {roll && rollTotal !== null && (
-          <Label at={{ x: rollTotal, y: probs[rollTotal - 1] }} offset={[0, -16]} color={colors.teal} size={14}>
+          <Label at={{ x: rollTotal, y: probs[rollTotal - 1] }} offset={[0, -16]} color={colors.teal} size={14} mono>
             {roll.join(' + ')} = {rollTotal}
           </Label>
         )}

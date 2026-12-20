@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Area, FunctionPlot, Handle, Label, Playground, Readout, Segment, Stage, Toggle, clamp, colors, fmt, springs, useSpring2D } from '../../kit';
 import type { Vec2 } from '../../kit';
-import { normalPdf } from './lib';
+import { AXIS_NAME_PAD, AxisNameBelow, normalPdf } from './lib';
 
 const ROOT2PI = Math.sqrt(2 * Math.PI);
 const toSigma = (peak: number) => 1 / (peak * ROOT2PI);
@@ -50,7 +50,7 @@ export default function BellCurve() {
         </>
       }
     >
-      <Stage x={[0, 6]} y={[0, 1.8]} aspect={16 / 8} compactAspect={1.15} xStep={1} yStep={0.5} xLabel="distance to the wall (m)" label={`A bell curve with middle ${fmt(mu, 1)} metres and spread ${fmt(sigma, 2)} metres`}>
+      <Stage x={[0, 6]} y={[0, 1.8]} aspect={16 / 8} compactAspect={1.15} xStep={1} yStep={0.5} padding={{ bottom: AXIS_NAME_PAD }} label={`A bell curve with middle ${fmt(mu, 1)} metres and spread ${fmt(sigma, 2)} metres`}>
         {two && <Area f={f} a={sm - 2 * ss} b={sm + 2 * ss} color={colors.teal} opacity={0.16} />}
         <Area f={f} a={sm - ss} b={sm + ss} color={colors.accent} opacity={0.28} />
         <FunctionPlot f={f} color={colors.ink} width={2.75} />
@@ -59,9 +59,10 @@ export default function BellCurve() {
         <Label at={{ x: sm + ss / 2, y: kink }} offset={[0, -13]} color={colors.teal} size={14}>
           spread
         </Label>
-        <Label at={{ x: sm, y: Math.max(0.12, shown.y * 0.25) }} offset={[0, 0]} color={colors.accent} size={14}>
+        <Label at={{ x: sm, y: Math.max(0.12, shown.y * 0.25) }} offset={[0, 0]} color={colors.accent} size={14} mono>
           68%
         </Label>
+        <AxisNameBelow>distance to the wall (m)</AxisNameBelow>
         <Handle
           value={p}
           shown={shown}

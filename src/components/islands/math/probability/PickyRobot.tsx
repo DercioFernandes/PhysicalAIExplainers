@@ -144,7 +144,7 @@ export default function PickyRobot() {
                     {pct(p[i])}
                   </Label>
                   {total > 0 && (
-                    <Label at={labelAt} offset={[0, 17]} size={api.compact ? 11 : 13} color={colors.teal}>
+                    <Label at={labelAt} offset={[0, 17]} size={api.compact ? 11 : 13} color={colors.teal} mono>
                       {`×${counts[i]}`}
                     </Label>
                   )}

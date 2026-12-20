@@ -22,6 +22,18 @@ const FULL = sgdLine(DATA, START, LR, N, STEPS, 1).path;
 
 type Batch = 1 | 4 | 10 | 40;
 
+/** The x-axis name, drawn under the axis (below the tick numbers) at its right end: above the axis is where the line passes. */
+function BelowAxisName({ children }: { children: string }) {
+  const st = useStage();
+  return (
+    <g className="kit-axis-name" aria-hidden="true">
+      <text x={st.plot.right - 4} y={st.sy(0) + 34} textAnchor="end">
+        {children}
+      </text>
+    </g>
+  );
+}
+
 function Plain({ pts, color }: { pts: P[]; color: string }) {
   const st = useStage();
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${st.sx(p.x).toFixed(1)},${st.sy(p.y).toFixed(1)}`).join('');
@@ -134,16 +146,17 @@ export default function NoisyBatches() {
       }
       readouts={
         <>
-          <Num label="Score on all 40 dots" value={loss} decimals={3} color={colors.accent} big />
-          <Num label="Careful walker's score" value={fullLoss} decimals={3} color={colors.ink3} />
-          <Num label="Dots looked at so far" value={k * batch} decimals={0} />
+          <Num label="Score on all 40 dots" value={loss} decimals={3} color={colors.accent} big live={playing} />
+          <Num label="Careful walker's score" value={fullLoss} decimals={3} color={colors.ink3} live={playing} />
+          <Num label="Dots looked at so far" value={k * batch} decimals={0} live={playing} />
         </>
       }
     >
       <div className="opt-two">
         <div>
-          <Stage x={[-2.8, 2.8]} y={[-2.6, 3.4]} aspect={1} compactAspect={1.05} xLabel="true speed" yLabel="sensor" label="Forty sensor readings and the line being fitted">
+          <Stage x={[-2.8, 2.8]} y={[-2.6, 3.4]} aspect={1} compactAspect={1.05} yLabel="sensor" label="Forty sensor readings and the line being fitted">
             <Line point={{ x: 0, y: sb }} slope={sw} color={colors.accent} width={3} />
+            <BelowAxisName>true speed</BelowAxisName>
             {DATA.map((d, j) => (
               <Point key={j} at={d} r={inBatch.has(j) ? 6.5 : 4} color={inBatch.has(j) ? colors.accent : colors.ink3} />
             ))}
@@ -151,7 +164,7 @@ export default function NoisyBatches() {
           <p className="opt-two__cap">The line, and the dots this step looked at.</p>
         </div>
         <div>
-          <Stage x={WR} y={BR} aspect={1} compactAspect={1.05} xLabel="tilt" yLabel="height" label="Map of the score for every tilt and height, with the path taken">
+          <Stage x={WR} y={BR} aspect={1} compactAspect={1.05} xLabel="tilt" yLabel="height" ticks={false} label="Map of the score for every tilt and height, with the path taken">
             <Contours segs={SEGS} />
             <Plain pts={FULL} color={colors.ink3} />
             <Point at={{ x: BEST.b, y: BEST.a }} r={4} color={colors.ink2} />

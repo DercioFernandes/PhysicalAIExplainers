@@ -226,6 +226,13 @@ export function Stage({
     originX !== null
       ? { x: originX - 5, y: sy(v) - 5, anchor: 'end' as const, fits: sy(v) - 16 >= 0 }
       : { x: plot.left - 8, y: sy(v) + 4, anchor: 'end' as const, fits: true };
+  // The single "0" at the origin owns the corner below-left of it; a neighbouring tick label
+  // that would run into it (small stages, units under ~30px) is skipped instead of piling up.
+  const zeroBox = originX !== null && originY !== null
+    ? { l: originX - 5 - est(0) - 3, r: originX - 2, t: originY + 2, b: originY + 18 }
+    : null;
+  const hitsZero = (l: number, r: number, t: number, b: number) =>
+    !!zeroBox && l < zeroBox.r && r > zeroBox.l && t < zeroBox.b && b > zeroBox.t;
 
   const handle = useCallback(
     (cb?: (p: Vec2, e: ReactPointerEvent<SVGSVGElement>) => void) =>
@@ -285,6 +292,7 @@ export function Stage({
             {xt.map((v) => {
               const t = xTick(v);
               if ((v === 0 && originX !== null) || !t.fits) return null;
+              if (originY !== null && hitsZero(t.x, t.x + est(v), t.y - 12, t.y + 2)) return null;
               return (
                 <text key={`tx${v}`} x={t.x} y={t.y} textAnchor={t.anchor}>
                   {tickText(v)}
@@ -294,6 +302,7 @@ export function Stage({
             {yt.map((v) => {
               const t = yTick(v);
               if ((v === 0 && originY !== null) || !t.fits) return null;
+              if (originX !== null && hitsZero(t.x - est(v), t.x, t.y - 12, t.y + 2)) return null;
               return (
                 <text key={`ty${v}`} x={t.x} y={t.y} textAnchor={t.anchor}>
                   {tickText(v)}

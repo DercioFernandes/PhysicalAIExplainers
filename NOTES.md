@@ -15,10 +15,13 @@ Robotics/ML engineers, recruiters and students. Reads long-form; values clarity 
 - `/topics/kitchen-sink/`: every component; `hidden: true`, `noindex`, not linked from anywhere.
 
 ## Visual direction
-"Lab notebook": warm paper (#f7f4ee), near-black ink, a signal orange-red accent (#b8400e), and a deep teal secondary.
-Dark mode uses warm graphite (#191714). Newsreader (variable serif, optical sizing) for prose, IBM Plex Sans for UI,
-IBM Plex Mono for code and labels. Single text column of about 40rem, a right margin column for notes at 1200px and up,
-wide figures that span text plus margin, and full-bleed figures.
+"Calm studio" (redesign, 2026-12-20; full rules in `DESIGN.md`): Ciechanowski-like. Figtree Variable for everything,
+JetBrains Mono for numbers in widgets and code. Big soft rounded canvases (`--surface-canvas`), almost no chrome: no
+hairline rules, no bordered or dashed boxes, no uppercase mono eyebrows, no serif. Motion is spring-based and gentle
+(view transitions between card and topic page, scroll reveal, gliding nav/TOC pills); everything respects
+`prefers-reduced-motion`. Palette: navy #022B3A, teal #1F7A8C, sky #BFDBF7, mist #E1E5F2, white; dark uses #0A0A0A and
+#221B1B. Note: the `--teal` token is actually a blue (#235c95 / #91c2f3); prose calls it "blue" and `--accent` "teal".
+(The original "lab notebook" direction with Newsreader serif was replaced.)
 
 ## Stack decisions
 - **Astro 7.3.8 + MDX + React islands.** Pinned to 7.3.8 because Astro ≥7.4.2 requires Node ≥22.23.4 and this
@@ -61,7 +64,25 @@ Owner palette. Light: #022B3A, #1F7A8C, #BFDBF7, #E1E5F2, #FFFFFF. Dark: #0A0A0A
 In-between shades are mixes, and every text pair was checked for AA. `--teal` (the secondary figure colour) is the sky hue
 darkened (#235c95) or lightened (#91c2f3 in dark), so it stays distinct from the teal accent and the navy ink.
 
+## Interactive redesign (2026-12-20)
+- Widget kit: `src/components/islands/kit/` (springs, Stage, Handle, shapes, controls, Playground + live Explain
+  sentence). Read its README before writing a playground. Every playground keeps the real value in state and draws from
+  a spring twin.
+- Math lessons rewritten kid-simple with 43 playgrounds (LA 11, Calculus 11, Probability 11, Optimization 10), each in
+  `src/components/islands/math/<topic>/`. Every number quoted in prose was checked against the widget.
+- QA pass (web-qa) found 18 items, no blockers, no math errors; all fixed except the ones listed below.
+- Verified: build 0, 18 routes × 375/768/1440 × light/dark = 108 loads with zero overflow and zero console errors;
+  playground screenshots reviewed per lesson.
+
 ## Open questions / next steps
+- Owner review of the math lessons (all `status: draft`). Optimization's difficulty was set to beginner by its writer.
+- Sim demo link is hidden while `links.simDemo` is empty in `src/site.config.ts`; set it to show the link everywhere.
+- Section headings in lessons are still the template (Intro / Core idea / Interactive / Going deeper). Kept because the
+  brief specified that scaffold; "Interactive" could get a real name per lesson.
+- Tag list is long (23 tags, most used once); consider trimming.
+- Kit candidates seen in several lessons: Poly, warped grid, seeded RNG, bars, clipping, compact (phone) ranges, a
+  playback hook. Bold numbers inside Explain sentences render in sans (kit.css), by choice.
+- Real touch dragging tested only via emulated touch in Chromium; Firefox/Safari untested.
 - Replace placeholder intro, about text and the sim demo URL (`src/site.config.ts`).
 - Write explainers topic by topic.
 - Add a default og:image / twitter:image (1200×630) and per-topic images later (a TODO is in BaseLayout).

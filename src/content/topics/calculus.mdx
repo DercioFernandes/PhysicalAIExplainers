@@ -115,7 +115,7 @@ Here is the trick, and it is the big idea of the whole subject. A smooth curve b
   <ZoomIn client:visible />
 </InteractiveSlot>
 
-At 1× the curve wiggles a lot. At the hilltop, by 100× the bend is only about 3% of the window, and by 1000× it is less than a third of a percent: thinner than the line it is drawn with. The steep bit straightens out even faster. Every spot on a smooth curve does this if you look close enough.
+At 1× the curve wiggles a lot. At the hilltop, by 100× the bend is only 2.9% of the window, and by 1000× it is 0.29%, less than a third of a percent: thinner than the line it is drawn with. The steep bit straightens out even faster. Every spot on a smooth curve does this if you look close enough.
 
 And a straight line has one clear steepness. So the steepness of the curve *at a point* is simply the steepness of that tiny, straight-looking piece.
 
@@ -158,7 +158,7 @@ Every point on a curve has its own slope. Steep here, flat there, downhill over 
 
 Drag the dot along the road. Below it, the slope at each spot you visit gets drawn.
 
-<InteractiveSlot title="Drawing the slope curve" height={600} caption="Drag the dot along the road, or focus it and hold an arrow key. The teal stick is the climb over one step to the right: that same height is plotted below.">
+<InteractiveSlot title="Drawing the slope curve" height={600} caption="Drag the dot along the road, or focus it and hold an arrow key. The blue stick is the climb over one step to the right: that same height is plotted below as a blue dot.">
   <SlopeCurve client:visible />
 </InteractiveSlot>
 
@@ -231,7 +231,7 @@ If the speed stayed the same, it would be easy: speed × time. Driving at 1.5 m/
 
 But our cart's speed keeps changing. So cut the trip into thin slices of time. In each slice, pretend the speed holds steady (we use the speed at the start of the slice). Each slice is then a thin rectangle, a little speed × time, a little piece of distance. Add up all the pieces.
 
-<InteractiveSlot title="Adding up thin slices" height={500} caption="Drag the slider to cut the trip into more slices. Watch the total creep up toward the real distance.">
+<InteractiveSlot title="Adding up thin slices" height={500} caption="Drag the slider to cut the trip into more slices. Watch the total creep up toward the real distance. The first slice starts at speed 0, so it has no height: it is the flat outline on the floor.">
   <SliceAdder client:visible />
 </InteractiveSlot>
 
@@ -306,8 +306,8 @@ Time to put it all together. Below, **you** are the planner. Drag the four dots 
 Everything on this page is in this one picture:
 
 - The **distance graph** is the running total of the area under the **speed graph** (the integral).
-- The steepness of the distance graph, the teal dashed line, is the speed (the derivative).
-- The grey dashed line on the speed graph is *its* steepness: the acceleration, how hard the motor is pushing.
+- The steepness of the distance graph, the blue dashed line, is the speed (the derivative).
+- The thin dashed line on the speed graph is *its* steepness: the acceleration, how hard the motor is pushing.
 
 <InteractiveSlot title="Plan a trip, then drive it" height={760} caption="Drag the four dots on the speed graph, try the presets, then press Drive. The finish line moves with the total area.">
   <SpeedPlanner client:visible />

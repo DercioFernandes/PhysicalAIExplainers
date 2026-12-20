@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Area, Button, FunctionPlot, Handle, Label, Playground, Point, Stage, Toggle, colors, fmt, useReducedMotion, useSpring } from '../../kit';
-import { VALLEY_LEFT, VALLEY_RIGHT, descend1D, twoValleys, twoValleysD } from './lib';
+import { VALLEY_LEFT, descend1D, twoValleys, twoValleysD } from './lib';
 import { Num, PlayIcon, useTicker } from './parts';
 
 const LR = 0.05;
@@ -107,8 +107,8 @@ export default function TwoValleys() {
       }
       readouts={
         <>
-          <Num label="Ball at" value={here} />
-          <Num label="Score" value={twoValleys(here)} color={colors.accent} big />
+          <Num label="Ball at" value={here} live={playing} />
+          <Num label="Score" value={twoValleys(here)} color={colors.accent} big live={playing} />
         </>
       }
     >
@@ -126,10 +126,11 @@ export default function TwoValleys() {
           </>
         )}
         <FunctionPlot f={twoValleys} color={colors.ink} />
-        <Label at={{ x: VALLEY_LEFT, y: twoValleys(VALLEY_LEFT) }} offset={[0, -22]} size={13} color={colors.ink3}>
+        {/* Names float in the open mouth of each valley (well above the floor, clear of both walls). */}
+        <Label at={{ x: -0.94, y: 0.9 }} size={13} color={colors.ink2}>
           deepest
         </Label>
-        <Label at={{ x: VALLEY_RIGHT, y: twoValleys(VALLEY_RIGHT) }} offset={[0, -22]} size={13} color={colors.ink3}>
+        <Label at={{ x: 0.95, y: 1.32 }} size={13} color={colors.ink2}>
           shallow
         </Label>
         <Roller key={gen} ws={ws.slice(0, stopAt + 1)} k={k} />

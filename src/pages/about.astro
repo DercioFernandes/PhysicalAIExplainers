@@ -40,13 +40,13 @@ import { url } from '../lib/topics';
 
       <aside class="about-links" aria-labelledby="elsewhere-title">
         <h2 id="elsewhere-title" class="eyebrow">Elsewhere</h2>
+        {site.links.simDemo && (
         <a class="sim-card" href={site.links.simDemo} rel="noopener">
           <span class="sim-card__kicker eyebrow">Live demo</span>
           <span class="sim-card__title">Robot sim demo <span aria-hidden="true">↗</span></span>
           <span class="sim-card__desc">
             A separate project: a simulated robot you can drive in the browser.
           </span>
-          <span class="sim-card__url">Placeholder URL · set links.simDemo in src/site.config.ts</span>
           <svg class="sim-card__art" viewBox="0 0 120 60" aria-hidden="true" focusable="false">
             <path d="M6 50 C 30 52, 44 20, 64 22 S 96 44, 114 10" pathLength="1" />
             <circle cx="6" cy="50" r="2.5" />
@@ -54,6 +54,7 @@ import { url } from '../lib/topics';
             <circle cx="114" cy="10" r="3.5" />
           </svg>
         </a>
+        )}
         <a class="gh-link" href={site.links.portfolio} rel="noopener me">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle>

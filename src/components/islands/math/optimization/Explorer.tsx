@@ -105,8 +105,8 @@ export default function Explorer() {
       }
       readouts={
         <>
-          <Num label="Steps" value={k} decimals={0} />
-          <Num label="Height" value={L.f(p.x, p.y)} decimals={3} color={colors.accent} />
+          <Num label="Steps" value={k} decimals={0} live={playing} />
+          <Num label="Height" value={L.f(p.x, p.y)} decimals={3} color={colors.accent} live={playing} />
         </>
       }
     >

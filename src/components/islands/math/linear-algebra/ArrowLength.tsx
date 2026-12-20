@@ -49,13 +49,13 @@ export default function ArrowLength() {
         <Poly points={[{ x: 0, y: 0 }, { x: s.x, y: 0 }, { x: s.x, y: -s.x }, { x: 0, y: -s.x }]} color={colors.accent} fill={colors.accent} fillOpacity={0.2} />
         <Poly points={[{ x: s.x, y: 0 }, { x: s.x + s.y, y: 0 }, { x: s.x + s.y, y: s.y }, { x: s.x, y: s.y }]} color={colors.teal} fill={colors.teal} fillOpacity={0.2} />
         <Poly points={[{ x: 0, y: 0 }, s, { x: s.x - s.y, y: s.y + s.x }, { x: -s.y, y: s.x }]} color={colors.ink3} fill={colors.ink} fillOpacity={0.08} />
-        <Label at={{ x: s.x / 2, y: -s.x / 2 }} color={colors.accent} weight={750}>
+        <Label at={{ x: s.x / 2, y: -s.x / 2 }} color={colors.accent} weight={750} mono>
           {a2}
         </Label>
-        <Label at={{ x: s.x + s.y / 2, y: s.y / 2 }} color={colors.teal} weight={750}>
+        <Label at={{ x: s.x + s.y / 2, y: s.y / 2 }} color={colors.teal} weight={750} mono>
           {b2}
         </Label>
-        <Label at={{ x: (s.x - s.y) / 2, y: (s.y + s.x) / 2 }} color={colors.ink} weight={750}>
+        <Label at={{ x: (s.x - s.y) / 2, y: (s.y + s.x) / 2 }} color={colors.ink} weight={750} mono>
           {c2}
         </Label>
         <Vector to={s} animate={false} width={3.5} color={colors.ink} />

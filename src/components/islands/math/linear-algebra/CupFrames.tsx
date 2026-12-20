@@ -26,6 +26,11 @@ export default function CupFrames() {
   const left = apply(R, { x: 0, y: 1 });
   const fovA = add(sc, apply(rot(sh + 28), { x: 1.6, y: 0 }));
   const fovB = add(sc, apply(rot(sh - 28), { x: 1.6, y: 0 }));
+  // The camera's label goes opposite both of its arrows (forward and left), so it never sits on one.
+  // World y points up, screen y points down, hence the sign flip on y.
+  const away = apply(R, { x: -Math.SQRT1_2, y: -Math.SQRT1_2 });
+  const camOff: [number, number] = [away.x * 26, -away.y * 26];
+  const camAnchor = away.x > 0.35 ? 'start' : away.x < -0.35 ? 'end' : 'middle';
 
   return (
     <Playground
@@ -66,7 +71,8 @@ export default function CupFrames() {
         <Poly points={[sc, fovA, fovB]} color={colors.accent} fill={colors.accent} fillOpacity={0.12} width={1} />
         <Vector from={sc} to={add(sc, scale13(left))} color={colors.accent} width={2} animate={false} />
         <Vector from={sc} to={add(sc, scale13(fwd))} color={colors.accent} width={3} animate={false} />
-        <Label at={sc} offset={[0, -28]} color={colors.accent} size={13}>
+        {/* behind and to the right of the camera: as far as possible from both of its arrows */}
+        <Label at={sc} offset={camOff} anchor={camAnchor} color={colors.accent} size={13}>
           camera
         </Label>
         <Label at={scup} offset={[0, -28]} color={colors.teal} size={13}>

@@ -184,8 +184,8 @@ export default function Hallway() {
       }
       readouts={
         <>
-          <Readout label="Best guess" value={tied === 1 ? best + 1 : null} decimals={0} color={colors.accent} format={(v) => `spot ${Math.round(v)}`} fallback={tied > 1 ? `${tied}-way tie` : "no idea yet"} />
-          <Readout label="How sure" value={maxB * 100} decimals={0} units="%" color={colors.accent} />
+          <Readout label="Best guess" value={tied === 1 ? best + 1 : null} decimals={0} color={colors.accent} format={(v) => `spot ${Math.round(v)}`} fallback={tied >= N ? 'no idea yet' : `${tied} tied`} />
+          <Readout label="How sure" value={maxB * 100} decimals={0} format={(v) => `${Math.round(v)}%`} color={colors.accent} />
           <Readout label="Steps" value={steps} decimals={0} />
         </>
       }

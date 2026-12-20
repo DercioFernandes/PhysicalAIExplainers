@@ -99,8 +99,8 @@ export default function ValleyMap() {
       }
       readouts={
         <>
-          <Num label="Steps" value={k} decimals={0} />
-          <Num label="Height (score)" value={loss} color={colors.accent} big />
+          <Num label="Steps" value={k} decimals={0} live={playing} />
+          <Num label="Height (score)" value={loss} color={colors.accent} big live={playing} />
         </>
       }
     >

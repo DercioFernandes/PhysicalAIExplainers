@@ -20,6 +20,9 @@ const PRESETS: { name: string; m: Mat }[] = [
   { name: 'Squash', m: [1, 2, 0.5, 1] },
 ];
 const same = (a: Mat, b: Mat) => a.every((v, k) => Math.abs(v - b[k]) < 1e-9);
+/** Columns of length 1 at a right angle: the matrix only turns (or mirrors), it never changes shape. */
+const rigid = ([a, b, c, d]: Mat) =>
+  Math.abs(a * a + c * c - 1) < 1e-3 && Math.abs(b * b + d * d - 1) < 1e-3 && Math.abs(a * b + c * d) < 1e-3;
 const BOX: [[number, number], [number, number]] = [[-3, 3], [-3, 3]];
 
 export default function MatrixLab() {
@@ -47,6 +50,18 @@ export default function MatrixLab() {
       <>
         The square still covers <b>{nice(-D)}</b> {Math.abs(D) === 1 ? 'square' : 'squares'} of area, but the picture is{' '}
         <b>mirrored</b> (look at the door), so we put a minus sign on it: <b>{nice(D)}</b>.
+      </>
+    );
+  else if (Dr === 1 && same(m, [1, 0, 0, 1]))
+    story = (
+      <>
+        The arrows are back where they started, so nothing moved: the square is still the plain 1-by-1 square, area <b>1</b>.
+      </>
+    );
+  else if (Dr === 1 && rigid(m))
+    story = (
+      <>
+        The square just turned. Same shape, same size: area <b>1</b>.
       </>
     );
   else if (Dr === 1)
@@ -79,13 +94,17 @@ export default function MatrixLab() {
           <MatrixView m={m} decimals={2} />
         </>
       }
-      readouts={<Readout label="Area (determinant)" value={D} decimals={2} color={fill} big />}
+      readouts={
+        <div className="la-wide">
+          <Readout label="Area (determinant)" value={D} decimals={2} color={fill} big />
+        </div>
+      }
     >
       <Stage x={[-4.5, 4.5]} y={[-3.5, 3.5]} aspect="equal" xStep={1} yStep={1} ticks={false} label="A grid, a unit square and a house changed by a matrix">
         <WarpedGrid m={s} opacity={0.22} />
         <Poly points={square} color={fill} fill={fill} fillOpacity={0.28} width={2} />
         <House m={s} pre={{ x: -2.2, y: 0.3 }} />
-        <Label at={mid} color={colors.ink} weight={750} size={14}>
+        <Label at={mid} color={colors.ink} weight={750} size={14} mono>
           {Dr === 0 ? '' : nice(D)}
         </Label>
         <Vector to={cj} animate={false} color={colors.teal} width={3.5} />
