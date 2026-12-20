@@ -1,9 +1,9 @@
 ---
 title: Calculus & Gradients
-subtitle: "How things change, and how to change them on purpose: derivatives, the chain rule, gradients and Jacobians."
+subtitle: "How fast is it changing right now, and how much has it added up to? Learn both by driving a little robot cart."
 status: draft
 difficulty: beginner
-readingTime: 30
+readingTime: 25
 tags: [math, foundations, gradients, backpropagation]
 prerequisites: [linear-algebra]
 track: math
@@ -44,660 +44,322 @@ references:
     url: https://arxiv.org/abs/1502.05767
 ---
 
-import DerivativeExplorer from '../../components/islands/math/DerivativeExplorer.tsx';
+import CartRide from '../../components/islands/math/calculus/CartRide.tsx';
+import AverageSpeed from '../../components/islands/math/calculus/AverageSpeed.tsx';
+import ZoomIn from '../../components/islands/math/calculus/ZoomIn.tsx';
+import SecantToTangent from '../../components/islands/math/calculus/SecantToTangent.tsx';
+import SlopeCurve from '../../components/islands/math/calculus/SlopeCurve.tsx';
+import SlopeRules from '../../components/islands/math/calculus/SlopeRules.tsx';
+import ChainPulleys from '../../components/islands/math/calculus/ChainPulleys.tsx';
+import SliceAdder from '../../components/islands/math/calculus/SliceAdder.tsx';
+import RoundTrip from '../../components/islands/math/calculus/RoundTrip.tsx';
+import HillGradient from '../../components/islands/math/calculus/HillGradient.tsx';
+import SpeedPlanner from '../../components/islands/math/calculus/SpeedPlanner.tsx';
 
 ## Intro
 
-A robot is a machine for controlled change. A joint angle changes over time. A gripper's position changes when a joint moves. A neural network's error changes when you nudge one of its millions of weights. Almost every question you will ask in robotics or robot learning has the same shape: *if I change this a little, how much does that change?*
+Look at the dashboard of a car. There are two numbers that matter on a trip.
 
-Calculus is the math of exactly that question. It has a reputation for being hard, mostly because it is often taught as a pile of rules to memorize. We will not do that. We will build it from one picture (the slope of a curve) and one idea (zoom in until the curve looks straight), and then watch that idea grow until it explains how a robot arm turns joint speeds into hand speeds, and how a network learns.
+The **odometer** tells you *how far* you have gone. It only ever counts up.
 
-Here is the plan:
+The **speedometer** tells you *how fast* you are going right now. It goes up when you press the pedal and down when you brake.
 
-1. **The derivative**: the slope of a curve at a single point. Position to velocity to acceleration.
-2. **A few rules** so you never have to compute a derivative from scratch.
-3. **The chain rule**: how rates multiply through a chain of steps. This is the single most important idea on this page.
-4. **Many inputs**: partial derivatives, the gradient, and the Jacobian matrix.
-5. **Backpropagation**: the chain rule, run backwards through a network, with real numbers.
-6. **Integrals** (adding up change) and **numerical derivatives** (checking your work).
+These two numbers are best friends. If you know one of them for the whole trip, you can work out the other. Calculus is simply the art of going back and forth between them:
 
-You only need the [Linear Algebra](../linear-algebra/) page: vectors, matrices, and multiplying a matrix by a vector.
+- From "how far" to "how fast" is called a **derivative**.
+- From "how fast" back to "how far" is called an **integral**.
+
+That's it. Those two ideas, plus a few tricks for using them, run almost everything a robot does. A robot arm uses them to know how fast its joints are turning. A wheeled robot uses them to work out where it is. A neural network uses them to learn.
+
+We will learn all of it with one small friend: a robot cart on a straight track. It drives 8 metres in 8 seconds. It starts still, speeds up, then gently brakes to a stop. Press **Drive** and watch both of its numbers.
+
+<InteractiveSlot title="A robot cart and its two numbers" height={560} caption="Press Drive, or drag the time slider. The graph draws the odometer reading at every moment. Notice where the line is steep: that is where the cart is fast.">
+  <CartRide client:visible />
+</InteractiveSlot>
+
+Did you spot it? Where the cart is slow, at the start and at the end, the line is almost flat. In the middle, where the cart is fast, the line is steep. **Speed shows up as steepness.** Hold on to that. The rest of this page grows out of it.
 
 ## Core idea
 
-### Rates of change: a joint that speeds up
+### How fast, on average?
 
-Picture a single robot joint starting from rest. A motor drives it so that its angle, in radians, after $t$ seconds is
+Start with a question you already know how to answer. The cart was at the 2 metre mark, and a few seconds later it was at the 6 metre mark. How fast was it going?
 
-$$
-\theta(t) = t^2 .
-$$
+You divide: distance moved, shared out over the time it took. If it moved 4 metres in 2 seconds, it covered 2 metres every second, so its average speed was 2 metres per second (m/s).
 
-Read $\theta(t)$ as "the angle at time $t$". So at $t = 1$ second the angle is $1$ radian, and at $t = 2$ seconds it is $4$ radians.
+On the graph, that is two little lines. The time that passed goes **across**. The distance moved goes **up**. Average speed is "up divided by across". Drag the two dots and see.
 
-How fast is the joint turning at exactly $t = 1$? Speed is "change in angle divided by change in time", but that needs *two* moments, and we only have one. So let's cheat and use two moments that are close together.
+<InteractiveSlot title="Average speed: up divided by across" height={520} caption="Drag either dot along the curve (or focus one and use the arrow keys). The grey line across is the time that passed, the teal line up is the distance moved.">
+  <AverageSpeed client:visible />
+</InteractiveSlot>
 
-Between $t = 1$ and $t = 2$ the angle goes from $1$ to $4$, so the average speed is $(4 - 1) / (2 - 1) = 3$ radians per second. Shrink the window:
+At the start, the window is from 2 s to 4 s. The cart went from 1.25 m to 4 m, so it moved 2.75 m in 2 s. That is $2.75 \div 2 = 1.375$ m/s on average (the playground rounds it to 1.38).
 
-| Window (s) | Angle change (rad) | Time change (s) | Average speed (rad/s) |
-| --- | --- | --- | --- |
-| 1 to 2 | 3 | 1 | **3** |
-| 1 to 1.1 | 0.21 | 0.1 | **2.1** |
-| 1 to 1.01 | 0.0201 | 0.01 | **2.01** |
-| 1 to 1.001 | 0.002001 | 0.001 | **2.001** |
+The dashed line joins the two dots. Its steepness is exactly that average speed. A steeper dashed line means a faster average.
 
-Each angle change is the end angle minus $1$: for example $1.1^2 = 1.21$, so the change over the second window is $1.21 - 1 = 0.21$.
-
-The answers are closing in on $2$. That number, the value the average speed approaches as the window shrinks to nothing, is the **instantaneous speed** at $t = 1$. It is also called the **derivative** of $\theta$ at $t = 1$.
-
-<Figure label="Figure 1" caption="The curve θ(t) = t². Each dashed secant line joins the point at t = 1 to a point h later; its slope is the average speed over that window. As h shrinks, the secant swings toward the solid tangent line, whose slope (2) is the instantaneous speed." id="fig-secant" minWidth="420px">
-  <svg viewBox="0 0 520 300" role="img" aria-label="Plot of theta equals t squared with two secant lines from t equals 1 and the tangent line at t equals 1">
-    <title>Secant lines approaching the tangent of θ = t² at t = 1</title>
-    <g stroke="var(--rule)" stroke-width="1">
-      <line x1="150" x2="150" y1="25" y2="260" />
-      <line x1="250" x2="250" y1="25" y2="260" />
-      <line x1="350" x2="350" y1="25" y2="260" />
-      <line x1="450" x2="450" y1="25" y2="260" />
-      <line x1="50" x2="495" y1="212.5" y2="212.5" />
-      <line x1="50" x2="495" y1="165" y2="165" />
-      <line x1="50" x2="495" y1="117.5" y2="117.5" />
-      <line x1="50" x2="495" y1="70" y2="70" />
-    </g>
-    <g stroke="var(--rule-strong)" stroke-width="1.5">
-      <line x1="50" x2="495" y1="260" y2="260" />
-      <line x1="50" x2="50" y1="25" y2="260" />
-    </g>
-    <g font-family="var(--font-mono)" font-size="14" fill="var(--ink-3)" text-anchor="middle">
-      <text x="50" y="280">0</text>
-      <text x="150" y="280">0.5</text>
-      <text x="250" y="280">1</text>
-      <text x="350" y="280">1.5</text>
-      <text x="450" y="280">2</text>
-      <text x="495" y="252" text-anchor="end">t (s)</text>
-    </g>
-    <g font-family="var(--font-mono)" font-size="14" fill="var(--ink-3)" text-anchor="end">
-      <text x="42" y="217">1</text>
-      <text x="42" y="170">2</text>
-      <text x="42" y="122">3</text>
-      <text x="42" y="75">4</text>
-      <text x="58" y="20" text-anchor="start">θ (rad)</text>
-    </g>
-    <path d="M50.0,260.0L60.0,259.9L70.0,259.5L80.0,258.9L90.0,258.1L100.0,257.0L110.0,255.7L120.0,254.2L130.0,252.4L140.0,250.4L150.0,248.1L160.0,245.6L170.0,242.9L180.0,239.9L190.0,236.7L200.0,233.3L210.0,229.6L220.0,225.7L230.0,221.5L240.0,217.1L250.0,212.5L260.0,207.6L270.0,202.5L280.0,197.2L290.0,191.6L300.0,185.8L310.0,179.7L320.0,173.4L330.0,166.9L340.0,160.1L350.0,153.1L360.0,145.9L370.0,138.4L380.0,130.7L390.0,122.7L400.0,114.5L410.0,106.1L420.0,97.4L430.0,88.5L440.0,79.4L450.0,70.0L460.0,60.4L470.0,50.5L480.0,40.4L490.0,30.1" fill="none" stroke="var(--ink)" stroke-width="2.5" />
-    <line x1="190" y1="255.3" x2="470" y2="55.8" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="6 5" />
-    <line x1="180" y1="254.1" x2="410" y2="117.5" stroke="var(--ink-3)" stroke-width="1.5" stroke-dasharray="3 4" />
-    <line x1="150" y1="260" x2="430" y2="127" stroke="var(--accent)" stroke-width="2.5" />
-    <circle cx="450" cy="70" r="5" fill="var(--paper)" stroke="var(--ink-3)" stroke-width="2" />
-    <circle cx="350" cy="153.1" r="5" fill="var(--paper)" stroke="var(--ink-3)" stroke-width="2" />
-    <circle cx="250" cy="212.5" r="6" fill="var(--accent)" />
-    <g font-family="var(--font-sans)" font-size="14">
-      <text x="440" y="40" fill="var(--ink-2)" text-anchor="end">h = 1, slope 3</text>
-      <text x="360" y="186" fill="var(--ink-2)">h = 0.5, slope 2.5</text>
-      <text x="262" y="240" fill="var(--accent)">tangent, slope 2</text>
-    </g>
-  </svg>
-</Figure>
-
-### The derivative, in symbols
-
-Now let's write what we just did with letters instead of numbers. Pick any time $t$ and a small extra bit of time $h$. The average speed over the window from $t$ to $t + h$ is
+Here is the short way to write what you just did. The Greek letter $\Delta$ ("delta") means "the change in":
 
 $$
-\frac{\theta(t + h) - \theta(t)}{h} = \frac{\text{change in angle}}{\text{change in time}} .
+\text{average speed} = \frac{\Delta \text{distance}}{\Delta \text{time}} = \frac{\text{up}}{\text{across}} .
 $$
 
-<Aside label="Notation">$\dfrac{d\theta}{dt}$ is not a fraction you can cancel (at least not yet). Read it as one symbol: "the rate of change of θ with respect to t". The prime notation $\theta'(t)$ means the same thing.</Aside>
+<Aside label="What about zero?">If you put both dots on the same moment, no time passes and "across" is zero. Dividing by zero means nothing, so the playground asks you to pull the dots apart. Keep this in mind: it is the one problem calculus has to solve.</Aside>
 
-The **derivative** is what this ratio approaches as $h$ shrinks toward zero. We write it as $\theta'(t)$ ("theta prime of t") or $\dfrac{d\theta}{dt}$, and the "approaches as $h$ shrinks" part is written $\lim_{h \to 0}$, read "the limit as $h$ goes to zero":
+### Zoom in until it looks straight
 
-$$
-\theta'(t) = \frac{d\theta}{dt} = \lim_{h \to 0} \frac{\theta(t + h) - \theta(t)}{h} .
-$$
+An average is useful, but a speedometer doesn't show averages. It shows the speed *right now*, at one single moment. How can there be a speed at one moment, when no time passes?
 
-You never actually set $h = 0$ (that would be $0/0$, which means nothing). You ask what value the ratio is heading toward. For $\theta(t) = t^2$ we can do it exactly with a little algebra. Expand $(t + h)^2 = t^2 + 2th + h^2$, so
+Here is the trick, and it is the big idea of the whole subject. A smooth curve bends. But if you zoom in close enough to any point, the bend melts away and it looks like a perfectly straight line. You already know this: the Earth is round, but the street outside your house looks flat.
 
-$$
-\frac{(t + h)^2 - t^2}{h} = \frac{2th + h^2}{h} = 2t + h .
-$$
+<InteractiveSlot title="Zoom in until it is straight" height={540} caption="Pick a spot and drag the zoom, or press Zoom in slowly. Turn on the straight line to compare.">
+  <ZoomIn client:visible />
+</InteractiveSlot>
 
-As $h$ shrinks to zero, $2t + h$ heads to $2t$. So $\theta'(t) = 2t$. At $t = 1$ that is $2$, which matches the table.
+At 1× the curve wiggles a lot. At the hilltop, by 100× the bend is only about 3% of the window, and by 1000× it is less than a third of a percent: thinner than the line it is drawn with. The steep bit straightens out even faster. Every spot on a smooth curve does this if you look close enough.
 
-Geometrically, the derivative is the **slope of the tangent line**: the straight line that just touches the curve at that point and runs in the same direction. Zoom in far enough on any smooth curve and it looks like a straight line; the derivative is that line's slope.
+And a straight line has one clear steepness. So the steepness of the curve *at a point* is simply the steepness of that tiny, straight-looking piece.
 
-### Velocity, then acceleration
+### Speed at one moment: shrink the window
 
-The derivative of position is **velocity**: here, the joint's angular velocity is $\theta'(t) = 2t$ rad/s. It is $0$ at the start, $2$ at one second, $4$ at two seconds. The joint is speeding up.
+Now put the two ideas together. Take the average speed over a time window, then make the window smaller and smaller. The two dots get closer, you zoom into a tinier piece of the curve, and the piece gets straighter. The average speed settles down to one number: the speed right now.
 
-You can take the derivative of the derivative. The rate of change of velocity is **acceleration**, written $\theta''(t)$ ("theta double prime"). Velocity is $2t$, a straight line with slope $2$, so $\theta''(t) = 2$ rad/s². Constant acceleration: what an idealised motor applying a constant torque to a frictionless load would produce.
+<InteractiveSlot title="From average speed to speed right now" height={540} caption="Press Shrink it slowly, or drag the window slider. You can also drag the dot to ask about another moment.">
+  <SecantToTangent client:visible />
+</InteractiveSlot>
 
-<Aside label="Dot notation">Robotics papers often write time derivatives with dots: $\dot{\theta}$ for velocity and $\ddot{\theta}$ for acceleration. Same meaning, less ink.</Aside>
+Here is what happens at 3 s as the window shrinks:
 
-This chain, position to velocity to acceleration, is how a typical joint controller thinks. A joint controller reads the angle, estimates the velocity, and commands a torque that sets the acceleration.
+| Window after 3 s | Average speed |
+| --- | --- |
+| 1 s | 1.469 m/s |
+| 0.1 s | 1.415 m/s |
+| 0.01 s | 1.407 m/s |
+| 0.001 s | 1.406 m/s |
+
+The numbers stop changing. They settle on **1.406 m/s**, which is exactly what the speedometer reads at 3 s. The dashed line, which joined two dots, has swung onto the solid line that just touches the curve. That touching line is called the **tangent**, and its steepness is called the **slope**.
+
+This settled number is the **derivative**. It is a fancy name for "how fast something is changing right now". For a distance, the derivative is the speed.
 
 <Callout type="key-idea">
-  The derivative is the slope of a function at a single point: how much the output changes per unit of input, for a tiny change. You get it by measuring the average rate over a small window and letting the window shrink.
+  The derivative is the slope of a curve at one point: how much it goes up for each step across, right there. You find it by taking an average over a small window and shrinking the window until the answer stops changing.
 </Callout>
 
-### A few rules, so you never do the limit by hand
-
-Doing the limit every time would be exhausting. Luckily a handful of rules, each proved once with the limit, covers almost everything. Here they are, each with an example.
-
-**Power rule.** For any number $n$, the derivative of $x^n$ is $n x^{n-1}$. Bring the power down in front, then lower the power by one.
+Here is the short way to write it. Call the distance at time $t$ by the name $d(t)$. Take a small extra bit of time and call it $h$. The average speed between $t$ and $t + h$ is "up divided by across":
 
 $$
-\frac{d}{dx} x^3 = 3x^2, \qquad \frac{d}{dx} x^2 = 2x, \qquad \frac{d}{dx} x = 1, \qquad \frac{d}{dx}\, 5 = 0 .
+\frac{d(t + h) - d(t)}{h} .
 $$
 
-The last two make sense: $x$ is a line of slope $1$, and a constant never changes, so its rate of change is zero. The symbol $\frac{d}{dx}$ just means "take the derivative with respect to $x$ of whatever follows".
+The speed right now is what this settles on as $h$ shrinks toward zero. We write that speed as $d'(t)$, said "d prime of t".
 
-**Constant multiples and sums.** Constants come along for the ride, and the derivative of a sum is the sum of the derivatives. So for $f(t) = 3t^3 + 2t$:
+### The slope makes a brand new curve
+
+Every point on a curve has its own slope. Steep here, flat there, downhill over there. So what if we write the slope down at *every* point and draw those numbers as a curve of their own?
+
+Drag the dot along the road. Below it, the slope at each spot you visit gets drawn.
+
+<InteractiveSlot title="Drawing the slope curve" height={600} caption="Drag the dot along the road, or focus it and hold an arrow key. The teal stick is the climb over one step to the right: that same height is plotted below.">
+  <SlopeCurve client:visible />
+</InteractiveSlot>
+
+Notice the pattern on the hills:
+
+- Where the road climbs, the slope curve is **above zero**.
+- Where the road falls, the slope curve is **below zero**.
+- At the very top of a hill or the bottom of a valley, the road is flat for an instant, and the slope curve **crosses zero**.
+
+That last point is worth gold. If you want to find the highest or lowest point of something, look for where its slope is zero. Robots and neural networks do exactly that when they search for the best answer (that is the next topic, Optimization).
+
+The new curve is also called the derivative. We write it with the same little mark: if the road is $f(x)$, the slope curve is $f'(x)$. Try the **Ramp**: a straight road has the same slope everywhere, so its slope curve is a flat line.
+
+Our cart is the same story. Its distance curve is the road, and its slope curve is its speed. Speed is the derivative of distance. And if you take the slope of the speed curve, you get how fast the speed is changing: the **acceleration**.
+
+<Aside label="Dots in robotics papers">Robotics books often write "rate of change over time" with a dot on top. If $\theta$ is a joint angle, $\dot\theta$ is how fast it turns and $\ddot\theta$ is its acceleration.</Aside>
+
+### Two rules you can feel
+
+You don't have to shrink windows by hand every time. A few patterns cover most curves, and each one can be felt with a single playground.
+
+Here is the curve $x^2$ ("x squared", which means $x \times x$). Drag the dot and watch the slope. Then use the slider to make the curve taller.
+
+<InteractiveSlot title="The slope of x² is 2·x" height={540} caption="Drag the dot along the curve. Then stretch the curve with the slider and watch the slope stretch by the same amount.">
+  <SlopeRules client:visible />
+</InteractiveSlot>
+
+Two things to notice:
+
+1. **On plain $x^2$, the slope is always $2 \times x$.** At $x = 1.5$ the slope is $3$. At $x = 1$ it is $2$. At $x = 0$, the bottom of the bowl, it is $0$. Left of the middle the numbers turn negative, because the curve is going downhill there.
+2. **Make a curve 2 times taller, and every slope gets 2 times bigger.** Of course: every climb is doubled, but the steps across stay the same. At $x = 1.5$, the curve $2x^2$ has slope $2 \times 3 = 6$.
+
+The short way to write those two rules:
 
 $$
-f'(t) = 3 \cdot 3t^2 + 2 \cdot 1 = 9t^2 + 2 .
+\big(x^2\big)' = 2x, \qquad \big(k \cdot f(x)\big)' = k \cdot f'(x) .
 $$
 
-**Product rule.** For a product of two functions $f(x)\,g(x)$, the derivative is
+There is a bigger pattern hiding in the first one, called the **power rule**: bring the power down in front, then lower the power by one. So $x^3$ has slope $3x^2$, and $x^2$ has slope $2x^1 = 2x$. A straight line $x$ has slope $1$, and a number on its own, like $5$, never changes, so its slope is $0$.
 
-$$
-\frac{d}{dx}\big[f(x)\,g(x)\big] = f'(x)\,g(x) + f(x)\,g'(x) .
-$$
+### Chains: rates multiply
 
-In words: wiggle one factor while holding the other fixed, then do it the other way round, and add. Note it is *not* simply $f' \cdot g'$, a classic mistake.
+Things in a robot are rarely connected directly. A motor turns a gearbox. The gearbox turns a wheel. The wheel moves the cart. How fast does the wheel turn when the motor turns?
 
-**A few functions worth knowing.** With angles in radians: the derivative of $\sin x$ is $\cos x$, and the derivative of $\cos x$ is $-\sin x$. The exponential $e^x$ is its own derivative. Combining with the product rule, for $f(t) = t^2 \sin t$:
+Play with the belts below. The motor drives the middle pulley. A second pulley on the middle axle drives the wheel.
 
-$$
-f'(t) = 2t \sin t + t^2 \cos t .
-$$
+<InteractiveSlot title="Linked speeds multiply" height={520} caption="Change how many times each pulley turns for one turn of the one before it. Count the turns with the bright dots on the rims.">
+  <ChainPulleys client:visible />
+</InteractiveSlot>
 
-<Callout type="warning" title="Radians, not degrees">
-  $\frac{d}{dx}\sin x = \cos x$ is only true when $x$ is in radians. In degrees an extra factor of $\pi/180$ appears. This clean formula is a big reason why robotics software such as ROS works in radians.
-</Callout>
+If the middle turns 2 times for each motor turn, and the wheel turns 1.5 times for each middle turn, then the wheel turns $2 \times 1.5 = 3$ times for each motor turn. The rates of each link **multiply**.
 
-### The chain rule: rates multiply
+That's the **chain rule**, and it is one of the most useful ideas in all of robotics and AI. When one thing depends on a second thing, which depends on a third, the overall rate is the product of the rates along the chain.
 
-This is the big one. Almost everything interesting in robotics and machine learning is a function *inside* another function. A motor turns a joint; the joint angle sets where the hand is. A network layer feeds the next layer, which feeds the loss.
-
-Start with gears, because you already have the intuition. Gear A turns 3 times as fast as gear B, and gear B turns 2 times as fast as gear C. How fast does A turn compared to C? $3 \times 2 = 6$ times as fast. Rates through a chain **multiply**.
-
-That's the chain rule. Now with a robot. A single link of length $1$ metre rotates about a joint, and the motor drives the angle as $\theta(t) = 0.5\,t$ (radians, with $t$ in seconds). The height of the link's tip is $y = \sin\theta$. How fast is the tip rising, $\dfrac{dy}{dt}$?
-
-There are two steps in the chain: time sets the angle, and the angle sets the height. Each step has its own rate:
-
-- angle per time: $\dfrac{d\theta}{dt} = 0.5$ rad/s,
-- height per angle: $\dfrac{dy}{d\theta} = \cos\theta$ metres per radian.
-
-Multiply them:
-
-$$
-\frac{dy}{dt} = \frac{dy}{d\theta} \cdot \frac{d\theta}{dt} = \cos\theta \cdot 0.5 .
-$$
-
-At $t = 1$ s the angle is $\theta = 0.5$ rad, so the tip rises at $\cos(0.5) \times 0.5 \approx 0.8776 \times 0.5 \approx 0.439$ m/s.
-
-<Figure label="Figure 2" caption="The chain rule as a pipeline. Each box turns its input into an output with a local rate (its derivative). The overall rate from one end to the other is the product of the local rates." id="fig-chain" minWidth="520px">
-  <svg viewBox="0 0 640 190" role="img" aria-label="Pipeline diagram: time t goes into the motor box which outputs angle theta, which goes into the arm box which outputs height y. Local rates 0.5 and cos theta multiply to give dy/dt.">
-    <title>Chain rule pipeline: t to θ to y</title>
-    <defs>
-      <marker id="calc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-3)" />
-      </marker>
-    </defs>
-    <g font-family="var(--font-sans)" font-size="16" text-anchor="middle">
-      <text x="45" y="76" fill="var(--ink)" font-family="var(--font-serif)" font-style="italic" font-size="20">t</text>
-      <text x="45" y="98" fill="var(--ink-3)" font-size="13">time</text>
-      <rect x="110" y="44" width="160" height="56" rx="8" fill="var(--paper-2)" stroke="var(--rule-strong)" />
-      <text x="190" y="68" fill="var(--ink)">motor</text>
-      <text x="190" y="89" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="14">θ = 0.5 t</text>
-      <text x="320" y="76" fill="var(--ink)" font-family="var(--font-serif)" font-style="italic" font-size="20">θ</text>
-      <text x="320" y="98" fill="var(--ink-3)" font-size="13">angle</text>
-      <rect x="370" y="44" width="160" height="56" rx="8" fill="var(--paper-2)" stroke="var(--rule-strong)" />
-      <text x="450" y="68" fill="var(--ink)">arm</text>
-      <text x="450" y="89" fill="var(--ink-2)" font-family="var(--font-mono)" font-size="14">y = sin θ</text>
-      <text x="595" y="76" fill="var(--ink)" font-family="var(--font-serif)" font-style="italic" font-size="20">y</text>
-      <text x="595" y="98" fill="var(--ink-3)" font-size="13">height</text>
-      <text x="190" y="132" fill="var(--accent)" font-family="var(--font-mono)" font-size="14">dθ/dt = 0.5</text>
-      <text x="450" y="132" fill="var(--accent)" font-family="var(--font-mono)" font-size="14">dy/dθ = cos θ</text>
-      <text x="320" y="176" fill="var(--ink)" font-family="var(--font-mono)" font-size="15">dy/dt = cos θ × 0.5</text>
-    </g>
-    <g stroke="var(--ink-3)" stroke-width="1.5" fill="none" marker-end="url(#calc-arrow)">
-      <path d="M60 72 H105" />
-      <path d="M270 72 H305" />
-      <path d="M335 72 H365" />
-      <path d="M530 72 H580" />
-    </g>
-    <path d="M190 142 V152 H450 V142" fill="none" stroke="var(--accent)" stroke-width="1.25" />
-  </svg>
-</Figure>
-
-In general, if $y$ depends on $u$ and $u$ depends on $x$, then
+In the short way of writing, $\dfrac{dy}{dx}$ means "how much $y$ changes for a tiny change in $x$". If $y$ depends on $u$, and $u$ depends on $x$:
 
 $$
 \frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx} .
 $$
 
-Let's check it on something we can verify another way. Take $y = (3x + 1)^2$. The inside is $u = 3x + 1$ and the outside is $y = u^2$. So $\frac{dy}{du} = 2u$ and $\frac{du}{dx} = 3$, giving
+It reads just like the pulleys: wheel turns per motor turn = (wheel turns per middle turn) × (middle turns per motor turn).
+
+<Aside label="Why AI cares">A neural network is a very long chain: layer after layer, each one feeding the next. Training it means asking "if I nudge this one weight, how much does the final error change?" The answer is the chain rule, applied link by link from the error backwards. That is all **backpropagation** is.</Aside>
+
+### Adding up: from speed back to distance
+
+Now let's go the other way. Suppose the cart had no odometer, only a speedometer. Could you still work out how far it went?
+
+If the speed stayed the same, it would be easy: speed × time. Driving at 1.5 m/s for 2 seconds covers 3 metres. On a speed graph, that is a rectangle 2 wide and 1.5 tall. Its area is the distance.
+
+But our cart's speed keeps changing. So cut the trip into thin slices of time. In each slice, pretend the speed holds steady (we use the speed at the start of the slice). Each slice is then a thin rectangle, a little speed × time, a little piece of distance. Add up all the pieces.
+
+<InteractiveSlot title="Adding up thin slices" height={500} caption="Drag the slider to cut the trip into more slices. Watch the total creep up toward the real distance.">
+  <SliceAdder client:visible />
+</InteractiveSlot>
+
+With 4 slices the total is 7.5 m. With 8 slices it is 7.875 m. With 16 it is about 7.97 m. The real trip is 8 m, and the more slices you use, the closer you get. For this trip there is even a neat pattern: the slices fall short by exactly $8 \div n^2$ metres, where $n$ is the number of slices. Double the slices and the gap shrinks to a quarter.
+
+The answer they settle on, the exact area under the speed curve, is called the **integral**. It is how much something has added up to. The short way to write it is:
 
 $$
-\frac{dy}{dx} = 2u \cdot 3 = 6(3x + 1) = 18x + 6 .
+\int_0^8 v(t)\, dt = 8 \text{ m} .
 $$
 
-Now the long way: expand first, $(3x + 1)^2 = 9x^2 + 6x + 1$, and use the power rule: $18x + 6$. Same answer.
+The tall curly S is a stretched "S" for "sum". The small numbers say where to start and stop adding (from 0 s to 8 s). $v(t)$ is the speed, and $dt$ is a reminder that the slices are thin slices of time.
 
-The chain can be as long as you like. Three steps means three local rates multiplied together, a hundred steps means a hundred. That is exactly the situation in a deep neural network, and we will come back to it in a moment.
+<Aside label="Robots do this all the time">A wheeled robot's **odometry** is exactly this playground: many times a second it reads its wheel speed, multiplies by the tiny time step, and adds the result to its running total. Small errors in each reading add up too, which is why a robot slowly "drifts" and needs cameras or GPS to correct itself.</Aside>
 
-<Callout type="key-idea" title="Key idea: the chain rule">
-  For a function made of steps, the overall rate of change is the product of each step's local rate. You only ever need to know how each small piece behaves on its own.
-</Callout>
+### The round trip
 
-### Many inputs: partial derivatives
+We now have two machines:
 
-Real robots have many joints, and real networks have millions of weights. So we need functions of several inputs.
+- The **derivative** turns "how far" into "how fast" (the slope).
+- The **integral** turns "how fast" into "how far" (the area).
 
-Let's use a robotics example. A gripper sits at position $(x, y)$ on a table, and the target object sits at $(2, 1)$. A natural "cost" is the squared distance to the target:
+Here is the beautiful part: they undo each other. Drag the edge of the shaded area and compare the two graphs.
+
+<InteractiveSlot title="Slope and area undo each other" height={620} caption="Drag the dot on the floor of the top graph. Try the other speed plans too.">
+  <RoundTrip client:visible />
+</InteractiveSlot>
+
+Two things always match, whatever plan you pick:
+
+1. The **area** under the speed graph up to any time equals the **height** of the distance graph at that time. Up to 5 s it is 5.47 for both.
+2. The **steepness** of the distance graph at any time equals the **height** of the speed graph at that time. At 5 s both are 1.41.
+
+This round trip has a grand name: the **fundamental theorem of calculus**. It is why knowing one of the two dashboard numbers for the whole trip always gives you the other.
+
+### Many directions: slopes on a hill
+
+So far everything had one input (time). But most things in robotics have many inputs. A robot arm has several joints. A neural network has millions of weights. So we need slopes for functions of many inputs.
+
+Picture yourself on a hill, seen from above like a hiking map. Each ring is a height line: everywhere on one ring is the same height. The hilltop is in the middle.
+
+Standing at one spot, you could ask two separate questions. If I face east, how steeply does the ground rise? If I face north, how steeply? Each of these is an ordinary slope, measured in one direction while you ignore the other. They are called **partial derivatives**.
+
+Put the two answers together as an arrow, and something lovely happens: the arrow points the **steepest way uphill**. That arrow is called the **gradient**.
+
+<InteractiveSlot title="The uphill arrow" height={520} caption="Drag the robot anywhere on the hill. Press Step uphill or Step downhill to walk along the arrow.">
+  <HillGradient client:visible />
+</InteractiveSlot>
+
+At the starting spot, facing east the ground rises by 1.5 (metres up for each metre walked). Facing north it rises by 2. Put them together, an arrow 1.5 across and 2 up, and its length is 2.5 (the 3-4-5 triangle from Linear Algebra, scaled down). So the steepest slope here is 2.5.
+
+The arrow always crosses the height lines at a right angle. That makes sense: walking *along* a height line keeps you at the same height, so the steepest way up must point straight across them.
+
+Now press **Step downhill** a few times. Walking *against* the arrow is the fastest way down. That one sentence is **gradient descent**, the engine that trains nearly every neural network and tunes many robot controllers. The Optimization topic is all about it.
+
+The short way to write the gradient of a height $h(x, y)$ is a little upside-down triangle, $\nabla$ ("nabla" or "grad"), with the two partial slopes stacked inside:
 
 $$
-f(x, y) = (x - 2)^2 + (y - 1)^2 .
+\nabla h = \begin{bmatrix} \dfrac{\partial h}{\partial x} \\[2mm] \dfrac{\partial h}{\partial y} \end{bmatrix} = \begin{bmatrix} \text{slope facing east} \\ \text{slope facing north} \end{bmatrix} .
 $$
 
-Zero cost means the gripper is on the target. Bigger means further away.
-
-A **partial derivative** asks: how does $f$ change if I nudge *only one* input and hold all the others fixed? We write it with a curly $\partial$ instead of $d$: $\dfrac{\partial f}{\partial x}$ is "the partial derivative of $f$ with respect to $x$".
-
-The recipe: pretend every other variable is a constant, then take an ordinary derivative. For our cost, treating $y$ as a constant makes $(y - 1)^2$ a constant too, whose derivative is $0$. Using the chain rule on $(x - 2)^2$ (outside: square, inside: $x - 2$, whose derivative is $1$):
-
-$$
-\frac{\partial f}{\partial x} = 2(x - 2), \qquad \frac{\partial f}{\partial y} = 2(y - 1) .
-$$
-
-A second example where the variables mix: for $g(x, y) = x^2 y$, treat $y$ as a constant to get $\frac{\partial g}{\partial x} = 2xy$, and treat $x$ as a constant to get $\frac{\partial g}{\partial y} = x^2$.
-
-### The gradient: which way is uphill
-
-Stack all the partial derivatives into a vector and you get the **gradient**, written $\nabla f$ ("grad f" or "nabla f"):
-
-$$
-\nabla f(x, y) = \begin{bmatrix} \dfrac{\partial f}{\partial x} \\[2mm] \dfrac{\partial f}{\partial y} \end{bmatrix} = \begin{bmatrix} 2(x - 2) \\ 2(y - 1) \end{bmatrix} .
-$$
-
-With the gripper at the origin $(0, 0)$, the gradient is $\begin{bmatrix} -4 \\ -2 \end{bmatrix}$.
-
-Here is the remarkable fact: **the gradient points in the direction in which $f$ increases fastest**, and its length is how steep that fastest climb is. At the origin, $\nabla f$ points to the lower left, directly *away* from the target at $(2, 1)$. Of course it does: moving away from the target is the fastest way to increase the distance. So the opposite direction, $-\nabla f = \begin{bmatrix} 4 \\ 2 \end{bmatrix}$, points straight at the target.
-
-<Figure width="wide" label="Figure 3" caption="Contour lines of the cost f(x, y) = (x − 2)² + (y − 1)², like height lines on a hiking map: f is constant along each circle. At the gripper (0, 0), where f = 5, the gradient points straight uphill, away from the target, and crosses the contour line at a right angle. Its negative points straight at the target." id="fig-gradient" minWidth="480px">
-  <svg viewBox="0 0 500 360" role="img" aria-label="Concentric circular contour lines around the target point at 2, 1. A gradient arrow at the origin points away from the target and a negative gradient arrow points toward it.">
-    <title>Gradient and contour lines of a squared-distance cost</title>
-    <defs>
-      <clipPath id="calc-contour-clip"><rect x="10" y="10" width="480" height="340" /></clipPath>
-      <marker id="calc-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)" />
-      </marker>
-      <marker id="calc-arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--teal)" />
-      </marker>
-    </defs>
-    <rect x="10" y="10" width="480" height="340" rx="6" fill="var(--paper-2)" />
-    <g clip-path="url(#calc-contour-clip)" fill="none" stroke="var(--rule-strong)" stroke-width="1.25">
-      <circle cx="270" cy="170" r="40" />
-      <circle cx="270" cy="170" r="80" />
-      <circle cx="270" cy="170" r="120" />
-      <circle cx="270" cy="170" r="160" />
-      <circle cx="270" cy="170" r="200" />
-      <circle cx="270" cy="170" r="240" />
-      <circle cx="270" cy="170" r="178.9" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="5 4" />
-      <line x1="10" x2="490" y1="250" y2="250" stroke="var(--rule)" />
-      <line x1="110" x2="110" y1="10" y2="350" stroke="var(--rule)" />
-    </g>
-    <line x1="92.1" y1="214.2" x2="127.9" y2="285.8" stroke="var(--ink-3)" stroke-width="1.5" />
-    <line x1="110" y1="250" x2="47.4" y2="281.3" stroke="var(--accent)" stroke-width="3" marker-end="url(#calc-arrow-accent)" />
-    <line x1="110" y1="250" x2="208.4" y2="200.8" stroke="var(--teal)" stroke-width="3" marker-end="url(#calc-arrow-teal)" />
-    <circle cx="110" cy="250" r="6" fill="var(--ink)" />
-    <circle cx="270" cy="170" r="7" fill="var(--teal)" />
-    <g font-family="var(--font-sans)" font-size="14">
-      <text x="282" y="160" fill="var(--ink)">target (2, 1), f = 0</text>
-      <text x="122" y="268" fill="var(--ink)">gripper (0, 0), f = 5</text>
-      <text x="24" y="310" fill="var(--accent)">∇f = (−4, −2)</text>
-      <text x="160" y="186" fill="var(--teal)">−∇f = (4, 2)</text>
-      <text x="480" y="338" fill="var(--ink-3)" font-size="13" text-anchor="end">dashed: the f = 5 contour</text>
-    </g>
-  </svg>
-</Figure>
-
-Why is the gradient the steepest direction? This is where linear algebra pays off. If you take a small step in some direction given by a unit vector $\mathbf{u}$ (length $1$), the rate at which $f$ changes is the dot product $\nabla f \cdot \mathbf{u}$. A dot product of two vectors equals their lengths multiplied by the cosine of the angle between them, and with $\mathbf{u}$ of length $1$ that is $\lVert \nabla f \rVert \cos\alpha$, where $\alpha$ is the angle between $\mathbf{u}$ and $\nabla f$. It is largest when $\alpha = 0$, that is, when you step exactly along the gradient. Then the rate is $\lVert \nabla f \rVert$. At the origin that is $\sqrt{(-4)^2 + (-2)^2} = \sqrt{20} \approx 4.47$.
-
-It also explains why the gradient crosses contour lines at right angles: stepping *along* a contour line keeps $f$ constant, so the rate there is zero, so $\cos\alpha = 0$, which means $\alpha = 90°$.
+The curly $\partial$ is a "d" that reminds you: only one direction at a time, hold the others still.
 
 <Callout type="key-idea" title="Key idea: the gradient">
-  The gradient is the vector of all partial derivatives. It points in the direction of steepest increase. To make a cost smaller, step in the direction of $-\nabla f$ instead. That one sentence is gradient descent, the engine of almost all machine learning.
-</Callout>
-
-### The Jacobian: when the output is a vector too
-
-The gradient handles many inputs and *one* output. But a robot arm maps several joint angles to several hand coordinates. For many inputs and many outputs we arrange all the partial derivatives in a matrix called the **Jacobian**, written $J$. Row $i$, column $j$ holds "how much output $i$ changes per unit change of input $j$".
-
-Here is the classic robotics example, a **two-link planar arm**. The first link has length $\ell_1$ and is attached to a fixed base; its angle from the horizontal is $\theta_1$. The second link has length $\ell_2$ and its angle $\theta_2$ is measured *relative to the first link*. Basic trigonometry gives the hand position:
-
-$$
-\begin{aligned}
-x &= \ell_1 \cos\theta_1 + \ell_2 \cos(\theta_1 + \theta_2) \\
-y &= \ell_1 \sin\theta_1 + \ell_2 \sin(\theta_1 + \theta_2)
-\end{aligned}
-$$
-
-This map from joint angles to hand position is called **forward kinematics**. Now take the partial derivatives. For $\frac{\partial x}{\partial \theta_1}$, both cosines depend on $\theta_1$. The derivative of $\cos$ is $-\sin$, and by the chain rule the inside $\theta_1 + \theta_2$ contributes a factor of $1$:
-
-$$
-\frac{\partial x}{\partial \theta_1} = -\ell_1 \sin\theta_1 - \ell_2 \sin(\theta_1 + \theta_2), \qquad \frac{\partial x}{\partial \theta_2} = -\ell_2 \sin(\theta_1 + \theta_2) .
-$$
-
-For $\frac{\partial x}{\partial \theta_2}$ only the second term depends on $\theta_2$. The $y$ row works the same way with $\sin$ turning into $\cos$. Altogether:
-
-$$
-J(\theta) = \begin{bmatrix} \dfrac{\partial x}{\partial \theta_1} & \dfrac{\partial x}{\partial \theta_2} \\[3mm] \dfrac{\partial y}{\partial \theta_1} & \dfrac{\partial y}{\partial \theta_2} \end{bmatrix} = \begin{bmatrix} -\ell_1 \sin\theta_1 - \ell_2 \sin(\theta_1 + \theta_2) & -\ell_2 \sin(\theta_1 + \theta_2) \\ \ell_1 \cos\theta_1 + \ell_2 \cos(\theta_1 + \theta_2) & \ell_2 \cos(\theta_1 + \theta_2) \end{bmatrix}
-$$
-
-Why bother? Because the Jacobian turns **joint velocities into hand velocity** with one matrix-vector multiplication. By the chain rule for several variables, the rate of change of $x$ is the sum of its rates through each joint, $\dot{x} = \frac{\partial x}{\partial \theta_1}\dot\theta_1 + \frac{\partial x}{\partial \theta_2}\dot\theta_2$, and the same for $y$. That is exactly a matrix times a vector:
-
-$$
-\begin{bmatrix} \dot{x} \\ \dot{y} \end{bmatrix} = J(\theta) \begin{bmatrix} \dot\theta_1 \\ \dot\theta_2 \end{bmatrix} .
-$$
-
-**A concrete check.** Let both links be $1$ m long, $\theta_1 = 0$ (first link pointing right) and $\theta_2 = 90°$, which is $\pi/2$ radians (second link pointing straight up). The elbow is at $(1, 0)$ and the hand at $(1, 1)$. Plug in, using $\sin 0 = 0$, $\cos 0 = 1$, $\sin(\pi/2) = 1$, $\cos(\pi/2) = 0$:
-
-$$
-J = \begin{bmatrix} -0 - 1 & -1 \\ 1 + 0 & 0 \end{bmatrix} = \begin{bmatrix} -1 & -1 \\ 1 & 0 \end{bmatrix} .
-$$
-
-Spin only the shoulder at $\dot\theta_1 = 0.5$ rad/s:
-
-$$
-\begin{bmatrix} \dot{x} \\ \dot{y} \end{bmatrix} = \begin{bmatrix} -1 & -1 \\ 1 & 0 \end{bmatrix} \begin{bmatrix} 0.5 \\ 0 \end{bmatrix} = \begin{bmatrix} -0.5 \\ 0.5 \end{bmatrix} \text{ m/s} .
-$$
-
-Does that make sense? The whole arm is rotating rigidly about the base, and the hand is at $(1, 1)$, so it should move perpendicular to the line from the base to the hand, up and to the left, at speed (rotation rate) × (distance) $= 0.5 \times \sqrt{2} \approx 0.71$ m/s. The vector $(-0.5, 0.5)$ points up-left and has length $\sqrt{0.5} \approx 0.71$. It checks out.
-
-Now spin only the elbow at $\dot\theta_2 = 1$ rad/s: the answer is the second column, $(-1, 0)$. The hand swings around the elbow, and since it sits directly above the elbow, it moves straight left at $1$ m/s. Also correct.
-
-<Figure label="Figure 4" caption="A two-link arm with θ₁ = 0 and θ₂ = 90°. The columns of the Jacobian are the hand velocities you get by turning one joint at 1 rad/s: the shoulder sweeps the hand up and to the left, the elbow sweeps it straight left." id="fig-arm" minWidth="420px">
-  <svg viewBox="0 0 460 330" role="img" aria-label="Two-link planar arm, base at origin, elbow at 1, 0, hand at 1, 1, with two velocity arrows at the hand: one up-left for the shoulder, one left for the elbow.">
-    <title>Jacobian columns of a two-link arm</title>
-    <defs>
-      <marker id="calc-arrow-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)" />
-      </marker>
-      <marker id="calc-arrow-t2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--teal)" />
-      </marker>
-    </defs>
-    <g stroke="var(--rule-strong)" stroke-width="1.5">
-      <line x1="80" x2="160" y1="290" y2="290" />
-      <line x1="90" x2="80" y1="290" y2="302" />
-      <line x1="105" x2="95" y1="290" y2="302" />
-      <line x1="120" x2="110" y1="290" y2="302" />
-      <line x1="135" x2="125" y1="290" y2="302" />
-      <line x1="150" x2="140" y1="290" y2="302" />
-    </g>
-    <line x1="120" y1="290" x2="270" y2="290" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" />
-    <line x1="270" y1="290" x2="270" y2="140" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" />
-    <line x1="270" y1="290" x2="345" y2="290" stroke="var(--rule-strong)" stroke-dasharray="4 4" />
-    <path d="M300 290 A30 30 0 0 0 270 260" fill="none" stroke="var(--ink-3)" stroke-width="1.5" />
-    <circle cx="120" cy="290" r="9" fill="var(--paper)" stroke="var(--ink)" stroke-width="3" />
-    <circle cx="270" cy="290" r="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="3" />
-    <circle cx="270" cy="140" r="7" fill="var(--ink)" />
-    <line x1="270" y1="140" x2="180" y2="50" stroke="var(--accent)" stroke-width="3" marker-end="url(#calc-arrow-a2)" />
-    <line x1="270" y1="140" x2="180" y2="140" stroke="var(--teal)" stroke-width="3" marker-end="url(#calc-arrow-t2)" />
-    <g font-family="var(--font-sans)" font-size="14">
-      <text x="120" y="320" fill="var(--ink-2)" text-anchor="middle">shoulder (0, 0)</text>
-      <text x="270" y="320" fill="var(--ink-2)" text-anchor="middle">elbow (1, 0)</text>
-      <text x="282" y="136" fill="var(--ink)">hand (1, 1)</text>
-      <text x="304" y="266" fill="var(--ink-3)" font-family="var(--font-mono)">θ₂ = 90°</text>
-      <text x="195" y="274" fill="var(--ink-3)" font-family="var(--font-mono)" text-anchor="middle">ℓ₁ = 1</text>
-      <text x="282" y="220" fill="var(--ink-3)" font-family="var(--font-mono)">ℓ₂ = 1</text>
-      <text x="196" y="40" fill="var(--accent)" font-family="var(--font-mono)">column 1: (−1, 1)</text>
-      <text x="58" y="160" fill="var(--teal)" font-family="var(--font-mono)">column 2: (−1, 0)</text>
-    </g>
-  </svg>
-</Figure>
-
-<Aside label="Singularities">The determinant of this Jacobian works out to $\ell_1 \ell_2 \sin\theta_2$. It is zero when $\theta_2 = 0$ or $\pi$, when the arm is fully stretched or folded back. There the hand cannot move in some direction no matter how the joints turn.</Aside>
-
-Robots use this matrix constantly. To move the hand at a desired velocity, a controller solves $J\dot\theta = \dot{\mathbf{p}}$ for the joint velocities, where $\dot{\mathbf{p}}$ is the desired hand velocity (with an inverse of $J$ when it has one, or a pseudo-inverse when it does not). Running it the other way, the transpose $J^\top$ turns a force at the hand into the torques the joints must supply. Lynch and Park build a whole chapter on it <Ref id="lynch2017modern" />.
-
-<Callout type="key-idea" title="Key idea: the Jacobian">
-  The Jacobian is the matrix of all partial derivatives of a vector-valued function. It is the best linear approximation of the function near a point: multiply it by a small change in the inputs and you get the resulting change in the outputs. For a robot arm, it maps joint velocities to hand velocity.
-</Callout>
-
-### Backpropagation is the chain rule, backwards
-
-Now the payoff for robot learning. A neural network is a long chain of simple functions, and training means nudging every weight to make a loss smaller. To nudge a weight in the right direction you need the partial derivative of the loss with respect to that weight. Backpropagation is simply an efficient way to get all of those at once, by applying the chain rule from the loss backwards <Ref id="goodfellow2016dl" />.
-
-Let's do the smallest possible network by hand: one neuron, one input, one weight $w$, one bias $b$. It computes:
-
-1. a weighted sum, $z = w x + b$,
-2. an activation, $a = \text{ReLU}(z)$, where $\text{ReLU}(z) = \max(0, z)$ keeps positive values and zeroes out negative ones,
-3. a loss comparing the output to the target $y$: $L = (a - y)^2$.
-
-Use these numbers: input $x = 2$, target $y = 3$, and current parameters $w = 0.5$, $b = 1$.
-
-**Forward pass** (compute the values, left to right):
-
-$$
-z = 0.5 \times 2 + 1 = 2, \qquad a = \max(0, 2) = 2, \qquad L = (2 - 3)^2 = 1 .
-$$
-
-**Backward pass** (compute the local derivatives, right to left):
-
-- Loss with respect to the output: $\dfrac{\partial L}{\partial a} = 2(a - y) = 2(2 - 3) = -2$.
-- Activation with respect to $z$: ReLU has slope $1$ wherever $z > 0$ (and $0$ where $z \lt 0$). Here $z = 2$, so $\dfrac{\partial a}{\partial z} = 1$.
-- Weighted sum with respect to the parameters: $\dfrac{\partial z}{\partial w} = x = 2$ and $\dfrac{\partial z}{\partial b} = 1$.
-
-Chain them together:
-
-$$
-\frac{\partial L}{\partial w} = \frac{\partial L}{\partial a} \cdot \frac{\partial a}{\partial z} \cdot \frac{\partial z}{\partial w} = (-2)(1)(2) = -4, \qquad \frac{\partial L}{\partial b} = (-2)(1)(1) = -2 .
-$$
-
-Both are negative, which says: increasing $w$ or $b$ would *decrease* the loss. That makes sense, since the output $2$ is below the target $3$.
-
-<Figure width="wide" label="Figure 5" caption="The one-neuron network as a computation graph. The forward pass (top numbers) computes values left to right. The backward pass (dashed arrows, lower numbers) carries the derivative of the loss right to left, multiplying by each box's local derivative along the way." id="fig-backprop" minWidth="700px">
-  <svg viewBox="0 0 860 250" role="img" aria-label="Computation graph: inputs w, x and b feed z equals w x plus b, then a equals ReLU of z, then the loss. Forward values and backward gradients are labelled.">
-    <title>Forward and backward pass through one neuron</title>
-    <defs>
-      <marker id="calc-arrow-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-3)" />
-      </marker>
-      <marker id="calc-arrow-gt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="var(--teal)" />
-      </marker>
-    </defs>
-    <g font-family="var(--font-mono)" font-size="15" text-anchor="middle">
-      <rect x="20" y="22" width="110" height="40" rx="6" fill="var(--paper-2)" stroke="var(--rule-strong)" />
-      <text x="75" y="47" fill="var(--ink)">w = 0.5</text>
-      <rect x="20" y="102" width="110" height="40" rx="6" fill="var(--paper-2)" stroke="var(--rule-strong)" />
-      <text x="75" y="127" fill="var(--ink)">x = 2</text>
-      <rect x="20" y="182" width="110" height="40" rx="6" fill="var(--paper-2)" stroke="var(--rule-strong)" />
-      <text x="75" y="207" fill="var(--ink)">b = 1</text>
-      <rect x="230" y="92" width="150" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
-      <text x="305" y="118" fill="var(--ink)">z = w·x + b</text>
-      <text x="305" y="140" fill="var(--accent)">= 2</text>
-      <rect x="470" y="92" width="150" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
-      <text x="545" y="118" fill="var(--ink)">a = ReLU(z)</text>
-      <text x="545" y="140" fill="var(--accent)">= 2</text>
-      <rect x="700" y="92" width="145" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" />
-      <text x="772" y="118" fill="var(--ink)">L = (a − 3)²</text>
-      <text x="772" y="140" fill="var(--accent)">= 1</text>
-    </g>
-    <g stroke="var(--ink-3)" stroke-width="1.5" fill="none" marker-end="url(#calc-arrow-g)">
-      <path d="M130 42 C 180 42, 190 105, 226 112" />
-      <path d="M130 122 H226" />
-      <path d="M130 202 C 180 202, 190 140, 226 132" />
-      <path d="M380 112 H466" />
-      <path d="M620 112 H696" />
-    </g>
-    <g stroke="var(--teal)" stroke-width="1.5" fill="none" marker-end="url(#calc-arrow-gt)" stroke-dasharray="5 4">
-      <path d="M696 140 H624" />
-      <path d="M466 140 H384" />
-    </g>
-    <g font-family="var(--font-mono)" font-size="14" fill="var(--teal)" text-anchor="middle">
-      <text x="660" y="172">∂L/∂a = −2</text>
-      <text x="425" y="172">∂L/∂z = −2</text>
-      <text x="425" y="190" fill="var(--ink-3)" font-size="12">(−2 × slope 1)</text>
-      <text x="75" y="84" text-anchor="middle">∂L/∂w = −4</text>
-      <text x="75" y="244" text-anchor="middle">∂L/∂b = −2</text>
-    </g>
-  </svg>
-</Figure>
-
-**One step of gradient descent.** Move each parameter a small step *against* its derivative. With a step size (the **learning rate**) of $0.1$:
-
-$$
-w \leftarrow 0.5 - 0.1 \times (-4) = 0.9, \qquad b \leftarrow 1 - 0.1 \times (-2) = 1.2 .
-$$
-
-Run the forward pass again: $z = 0.9 \times 2 + 1.2 = 3$, $a = 3$, and $L = (3 - 3)^2 = 0$. The numbers were chosen so that one step lands exactly on the target; in real training the loss shrinks gradually over thousands of steps. But the mechanism is exactly this.
-
-A real network has many layers and millions of weights, but nothing new happens. Each layer knows its own local derivatives. The backward pass starts at the loss with the number $1$ (the loss's rate of change with respect to itself), and each layer multiplies the incoming derivative by its local derivative and hands the result to the layer before it. Every weight gets its partial derivative in one sweep.
-
-<Callout type="key-idea" title="Key idea: backpropagation">
-  Backpropagation is not a separate theory. It is the chain rule applied layer by layer, starting at the loss and moving backwards, reusing each intermediate result so that one backward pass gives the gradient for every weight.
-</Callout>
-
-### Integrals: adding up change
-
-Derivatives go from position to velocity. **Integrals** go the other way: from velocity back to position, by adding up all the little changes.
-
-If a joint turns at a constant $0.5$ rad/s for $4$ seconds, it turns $0.5 \times 4 = 2$ radians. On a plot of velocity against time, that is the area of a rectangle $4$ wide and $0.5$ tall. That is the general picture: **the total change is the area under the rate curve**.
-
-When the velocity varies, chop time into thin slices, treat the velocity as constant within each slice, and add up the thin rectangles. Take our joint from the start, whose velocity is $\dot\theta(t) = 2t$, from $t = 0$ to $t = 3$. Six slices of width $0.5$, using the velocity at the left edge of each slice, give
-
-$$
-(0 + 1 + 2 + 3 + 4 + 5) \times 0.5 = 7.5 \text{ rad}.
-$$
-
-Twelve slices of width $0.25$ give $8.25$. As the slices get thinner, the sum closes in on the exact area, the triangle $\tfrac{1}{2} \times 3 \times 6 = 9$. That limit is the **integral**, written
-
-$$
-\int_0^3 2t \, dt = 9 .
-$$
-
-The tall S is a stretched "S" for "sum", $0$ and $3$ are the start and end, and $dt$ reminds you that the slices are thin slices of $t$. And check: the angle was $\theta(t) = t^2$, which went from $0$ to $9$ over those three seconds. Adding up the velocity recovers the change in position. This undo relationship between derivatives and integrals is called the **fundamental theorem of calculus**.
-
-<Figure label="Figure 6" caption="The area under the velocity curve v(t) = 2t between t = 0 and t = 3 is the total change in angle, 9 radians. Six rectangles (outlined) underestimate it at 7.5; thinner rectangles get closer." id="fig-integral" minWidth="400px">
-  <svg viewBox="0 0 460 280" role="img" aria-label="Plot of the line v equals 2t from 0 to 3 with the triangular area underneath shaded and six left-endpoint rectangles drawn inside it.">
-    <title>Area under v(t) = 2t as a sum of rectangles</title>
-    <polygon points="50,240 410,240 410,30" fill="var(--accent-soft)" />
-    <g fill="var(--paper-2)" stroke="var(--ink-3)" stroke-width="1.25">
-      <rect x="110" y="205" width="60" height="35" />
-      <rect x="170" y="170" width="60" height="70" />
-      <rect x="230" y="135" width="60" height="105" />
-      <rect x="290" y="100" width="60" height="140" />
-      <rect x="350" y="65" width="60" height="175" />
-    </g>
-    <line x1="50" y1="240" x2="410" y2="30" stroke="var(--accent)" stroke-width="2.5" />
-    <g stroke="var(--rule-strong)" stroke-width="1.5">
-      <line x1="50" x2="430" y1="240" y2="240" />
-      <line x1="50" x2="50" y1="20" y2="240" />
-    </g>
-    <g font-family="var(--font-mono)" font-size="14" fill="var(--ink-3)" text-anchor="middle">
-      <text x="50" y="260">0</text>
-      <text x="170" y="260">1</text>
-      <text x="290" y="260">2</text>
-      <text x="410" y="260">3</text>
-      <text x="440" y="275" text-anchor="end">t (s)</text>
-      <text x="40" y="170" text-anchor="end">2</text>
-      <text x="40" y="100" text-anchor="end">4</text>
-      <text x="40" y="35" text-anchor="end">6</text>
-      <text x="58" y="20" text-anchor="start">v (rad/s)</text>
-    </g>
-    <text x="270" y="78" font-family="var(--font-sans)" font-size="14" fill="var(--accent)" text-anchor="end">v(t) = 2t</text>
-  </svg>
-</Figure>
-
-<Aside label="Drift">Integrating a noisy velocity or acceleration sensor accumulates its errors as well. That is why a robot that estimates its position from an IMU alone drifts away over time, and why it fuses in cameras or wheel odometry.</Aside>
-
-You will meet integrals in robotics whenever something accumulates: a simulator integrates accelerations into velocities and velocities into positions, many times per second. And in the Probability page, an integral computes an **expected value**, the average outcome of something random: $\mathbb{E}[X] = \int x \, p(x) \, dx$, where $p(x)$ says how likely each value $x$ is. Read it as "add up each value times how likely it is".
-
-<Callout type="key-idea" title="Key idea: integrals">
-  An integral adds up a rate over an interval to get the total change, which is the area under the rate curve. It undoes the derivative.
-</Callout>
-
-### Numerical derivatives: how to check your gradients
-
-Sometimes you have a function as code and no formula. Or you have a formula for a gradient and want to know whether you got it right. Go back to the very first idea: use a small but *non-zero* $h$.
-
-The **forward difference** is the definition without the limit:
-
-$$
-f'(x) \approx \frac{f(x + h) - f(x)}{h} .
-$$
-
-The **central difference** looks both ways, and is usually far more accurate for the same $h$:
-
-$$
-f'(x) \approx \frac{f(x + h) - f(x - h)}{2h} .
-$$
-
-Try $f(x) = x^3$ at $x = 2$, where the true derivative is $3 \times 2^2 = 12$. With $h = 0.01$: $2.01^3 = 8.120601$ and $1.99^3 = 7.880599$, so
-
-- forward: $(8.120601 - 8) / 0.01 = 12.0601$ (error $0.06$),
-- central: $(8.120601 - 7.880599) / 0.02 = 12.0001$ (error $0.0001$).
-
-This is **gradient checking**: compute the derivative with your analytic formula (or your autodiff library), compute it with central differences, and compare. If they disagree beyond a tiny relative error, there is a bug. Let's check our neuron: nudge $w$ from $0.5$ to $0.501$, and the forward pass gives $z = 2.002$, $a = 2.002$, $L = (2.002 - 3)^2 = 0.996004$. The forward difference is $(0.996004 - 1) / 0.001 = -3.996$, right next to our backprop answer of $-4$.
-
-<Callout type="warning" title="Don't make h too small">
-  It is tempting to use $h = 10^{-15}$. Don't. Computers store numbers with about 16 significant digits, so subtracting two nearly equal numbers wipes out most of them and the result becomes noise. For central differences in standard (64-bit) floating point, an $h$ around $10^{-5}$ to $10^{-6}$ is a common choice.
+  The gradient collects the slope in every direction into one arrow. It points the steepest way up. To make something smaller (an error, a cost, a distance to a target), take small steps against it.
 </Callout>
 
 ## Interactive
 
-Here is everything from the first section in one picture. Move the point along the curve and watch the tangent line, whose slope is the derivative. Turn on the secant line and press **Shrink h**: the second point slides toward the first, and the secant slope converges to the tangent slope. That convergence *is* the limit in the definition of the derivative.
+Time to put it all together. Below, **you** are the planner. Drag the four dots to shape how fast the cart should go at each moment. The cart starts and ends at rest. Then press **Drive**.
+
+Everything on this page is in this one picture:
+
+- The **distance graph** is the running total of the area under the **speed graph** (the integral).
+- The steepness of the distance graph, the teal dashed line, is the speed (the derivative).
+- The grey dashed line on the speed graph is *its* steepness: the acceleration, how hard the motor is pushing.
+
+<InteractiveSlot title="Plan a trip, then drive it" height={760} caption="Drag the four dots on the speed graph, try the presets, then press Drive. The finish line moves with the total area.">
+  <SpeedPlanner client:visible />
+</InteractiveSlot>
 
 Things to try:
 
-- On **sin(x) + 0.3x**, find where the tangent is flat (slope $0$). Those are the peaks and valleys. Turn on the derivative plot: the dotted curve crosses zero at exactly those $x$ values.
-- On **x³/10 − x**, compare the secant slope for $h = 1$ and $h = 0.01$. The derivative is $0.3x^2 - 1$; check it against the readout.
-- On **ReLU**, put the point at $x = 0$. The curve has a corner there, so there is no single tangent. Frameworks like PyTorch simply use $0$ for the slope at that point, and it works fine in practice.
-
-<InteractiveSlot title="Secants, tangents and the derivative" caption="Drag the point or use the slider. The secant slope approaches the tangent slope as h shrinks. The optional dotted curve plots f′(x): its height at x equals the tangent's slope there." height={560}>
-  <DerivativeExplorer client:visible />
-</InteractiveSlot>
+- Push all four dots higher. The area grows, so the finish line moves further away.
+- Try **Stop and go**. Where the speed touches zero, the distance graph goes flat for a moment: the cart is standing still, and the odometer pauses.
+- Find a moment where the speed graph is at its peak. The acceleration there is zero: the cart stops speeding up and starts slowing down.
+- Make a big climb between two dots. A steep speed graph means a big acceleration, which means the motor has to push hard. Real motors have limits, and planning smooth speed curves is a real job in robot motion planning.
 
 ## Going deeper
 
-### Curvature and the Hessian
+### The derivative, written properly
 
-The second derivative tells you how the slope itself is changing: how a curve *bends*. If $f''(x) > 0$ the curve bends upward like a bowl, and a point where the slope is zero is a minimum. If $f''(x) \lt 0$ it bends downward and a flat point is a maximum.
-
-With several inputs, the second derivatives form a matrix called the **Hessian**, $H$, whose entry in row $i$, column $j$ is $\dfrac{\partial^2 f}{\partial x_i \, \partial x_j}$: differentiate with respect to $x_j$, then with respect to $x_i$ (for smooth functions the order does not matter). For our gripper cost $f = (x - 2)^2 + (y - 1)^2$,
+The "shrink the window until the answer settles" idea has a formal name: a **limit**. Mathematicians write it like this:
 
 $$
-H = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix} ,
+f'(x) = \frac{df}{dx} = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h} .
 $$
 
-a perfect round bowl. For $f(x, y) = x^2 - y^2$ you get $\begin{bmatrix} 2 & 0 \\ 0 & -2 \end{bmatrix}$: up in one direction, down in the other. That is a **saddle point**, and the loss landscapes of large neural networks are believed to contain a great many of them. The Optimization page uses the Hessian to explain why some problems are easy to descend and others zigzag.
+Read $\lim_{h \to 0}$ as "what this settles on as $h$ shrinks toward zero". You never actually set $h = 0$ (that would be $0 \div 0$). You only ask where the answer is heading.
 
-### Automatic differentiation: forward and reverse mode
-
-Nobody derives the gradients of a large network by hand. Libraries like PyTorch and JAX use **automatic differentiation** (autodiff): every primitive operation (add, multiply, sin, matrix multiply) comes with its local derivative, and the library chains them for you <Ref id="baydin2018ad" />. Autodiff is neither numerical (no $h$) nor symbolic algebra; it computes exact derivatives of the actual code, to floating point precision.
-
-There are two ways to run the chain:
-
-- **Forward mode** carries derivatives along with the values from inputs to outputs. One pass gives the derivatives with respect to *one input*. Cheap when there are few inputs, such as the 7 joints of an arm.
-- **Reverse mode** first runs the function forward, remembering intermediate values, then sweeps backwards from the output. One backward pass gives the derivatives with respect to *all inputs* of *one output*. That is perfect for training, where there are millions of weights but one scalar loss. Reverse mode applied to a network is backpropagation.
-
-### Taylor approximation
-
-The derivative gives the best straight-line approximation of a function near a point: $f(x + h) \approx f(x) + f'(x)\,h$. Add the second derivative and you get a parabola that hugs the curve even more closely:
+For $f(x) = x^2$ we can do it exactly. Expand $(x + h)^2 = x^2 + 2xh + h^2$, so the average slope is
 
 $$
-f(x + h) \approx f(x) + f'(x)\,h + \tfrac{1}{2} f''(x)\,h^2 .
+\frac{(x + h)^2 - x^2}{h} = \frac{2xh + h^2}{h} = 2x + h ,
 $$
 
-For example, near $0$, $\sin h \approx h$ (because $\sin 0 = 0$, $\cos 0 = 1$, and the second derivative $-\sin 0$ is $0$). For $h = 0.1$ this gives $0.1$; the true value is about $0.0998$. That is why small-angle approximations work so well in robot dynamics.
+and as $h$ shrinks to zero this settles on $2x$. That is the rule you felt in the playground.
 
-With many inputs the same idea uses the gradient and the Hessian, with $\boldsymbol{\delta}$ a small step vector:
+### A few more rules
+
+With angles measured in radians, the slope of $\sin x$ is $\cos x$, and the slope of $\cos x$ is $-\sin x$. The curve $e^x$ is its own slope. For two functions multiplied together, the **product rule** says $(f \cdot g)' = f' \cdot g + f \cdot g'$. Together with the chain rule, these cover nearly every formula you will meet.
+
+### The Jacobian: many inputs and many outputs
+
+A two-joint robot arm turns two joint angles into a hand position with two coordinates. Collect every partial slope ("how much does output $i$ move per unit of joint $j$") into a grid of numbers, a matrix, and you get the **Jacobian** $J$. It turns joint speeds into hand speed with one matrix multiplication, $\dot{\mathbf{p}} = J \dot{\boldsymbol\theta}$, which is the chain rule and linear algebra working together. Lynch and Park build a whole chapter on it <Ref id="lynch2017modern" />.
+
+### Backpropagation and automatic differentiation
+
+Training a network needs the slope of the error with respect to every weight. Backpropagation gets them all in one backward sweep: start at the error, and at each layer multiply by that layer's own local slope, exactly like the pulleys <Ref id="goodfellow2016dl" />. Libraries such as PyTorch and JAX do this for you with **automatic differentiation**, which computes exact slopes of real code <Ref id="baydin2018ad" />.
+
+### Estimating slopes from measurements
+
+A real robot has no formula for its position. It has an encoder that reports the wheel angle many times a second. To estimate speed, it uses the very first idea on this page with a small but non-zero window:
 
 $$
-f(\mathbf{x} + \boldsymbol{\delta}) \approx f(\mathbf{x}) + \nabla f(\mathbf{x})^\top \boldsymbol{\delta} + \tfrac{1}{2}\, \boldsymbol{\delta}^\top H \, \boldsymbol{\delta} .
+\text{speed} \approx \frac{\text{position now} - \text{position a moment ago}}{\text{time between readings}} .
 $$
 
-Gradient descent trusts only the first-order (straight-line) part, so it takes small steps. Newton's method trusts the second-order (bowl-shaped) part and jumps to the bottom of that approximate bowl. For a full treatment of all of this, with the vector calculus written out carefully, see chapter 5 of *Mathematics for Machine Learning* <Ref id="deisenroth2020mml" />. And for the intuition behind every idea on this page, the *Essence of Calculus* videos are hard to beat <Ref id="3b1b-calculus" />.
+This is also the "D" in a PID controller, which reacts to how fast the error is changing. Because sensor readings are noisy and dividing by a tiny time magnifies the noise, real controllers smooth this estimate first.
+
+For the full treatment, with all the vector calculus written out carefully, see chapter 5 of *Mathematics for Machine Learning* <Ref id="deisenroth2020mml" />. For the intuition behind every idea on this page, the *Essence of Calculus* videos are hard to beat <Ref id="3b1b-calculus" />.

@@ -1,0 +1,96 @@
+/* Local styles for the linear-algebra playgrounds. Tokens only, so light and dark both work. */
+
+/* A 2×2 matrix: soft rounded brackets, columns coloured by the caller. */
+.la-mat-wrap {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.la-mat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--step-0);
+}
+.la-mat__name {
+  font-weight: 700;
+  color: var(--ink);
+  font-style: italic;
+}
+.la-mat__body {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(3.2ch, auto));
+  gap: 0.15rem 1.1rem;
+  padding: 0.3rem 0.85rem;
+  text-align: right;
+}
+.la-mat__body::before,
+.la-mat__body::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.45rem;
+  border: 2px solid var(--ink-3);
+}
+.la-mat__body::before {
+  left: 0;
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+.la-mat__body::after {
+  right: 0;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+.la-mat__cell {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Preset chips: quiet buttons, the chosen one filled. */
+.la-chips {
+  min-width: 0;
+}
+.la-chips__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.la-chips .kit-btn {
+  min-height: 40px;
+  padding: 0 0.95rem;
+}
+.la-chips .kit-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* A big celebratory pulse ring (e.g. "you found the star"). Static under reduced motion. */
+.la-found {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: la-ring 1.4s var(--ease-out) infinite;
+}
+@keyframes la-ring {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .la-found {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* Pair readouts are wide ("(2.60, 1.50)"): give each its own row. */
+.la-vec {
+  grid-column: 1 / -1;
+}

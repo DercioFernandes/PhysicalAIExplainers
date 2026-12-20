@@ -119,7 +119,17 @@ export function useSpringArray(target: readonly number[], options: SpringOptions
       return;
     }
     const o = resolve(opts.current);
-    if (s.raf || atRest(s.pos, s.vel, s.target, o.precision)) return;
+    if (s.raf) return;
+    if (atRest(s.pos, s.vel, s.target, o.precision)) {
+      // A change smaller than `precision` would never start the loop and leave a stale value
+      // on screen (e.g. a readout one digit behind). Snap to the exact target instead.
+      if (s.pos.some((p, i) => p !== s.target[i])) {
+        s.pos = [...s.target];
+        s.vel.fill(0);
+        bump();
+      }
+      return;
+    }
     s.last = performance.now();
     const tick = (now: number) => {
       const o2 = resolve(opts.current);

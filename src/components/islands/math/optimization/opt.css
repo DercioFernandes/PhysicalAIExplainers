@@ -1,0 +1,100 @@
+/* Local styles for the Optimization playgrounds. Tokens only, so light and dark both work. */
+
+/* Two stages side by side on wide playgrounds, stacked on phones (container = .kit-pg). */
+.opt-two {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+@container (min-width: 640px) {
+  .opt-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.opt-two__cap {
+  margin: 0.45rem 0.25rem 0;
+  font-size: var(--step--1);
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+
+/* The trail of numbers under a stepping widget: 0 → 0.60 → 1.08 → … */
+.opt-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  grid-column: 1 / -1;
+  min-height: 1.6em;
+}
+.opt-path li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.opt-path li + li::before {
+  content: '→';
+  color: var(--ink-3);
+  opacity: 0.6;
+}
+.opt-path li:last-child {
+  color: var(--accent);
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opt-path li:last-child {
+    animation: opt-pop var(--dur, 320ms) var(--ease-spring, ease-out);
+  }
+}
+@keyframes opt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.9);
+  }
+}
+
+/* A row of buttons that stays together. */
+.opt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  align-items: center;
+}
+
+/* The knobs strip in "many knobs": one soft bar per parameter. */
+.opt-knobs {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.6rem;
+  border-radius: var(--radius-m);
+  background: var(--surface-canvas);
+}
+.opt-knobs text {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  fill: var(--ink-3);
+}
+
+/* A soft status pill used in readouts ("arrived", "stuck", "ran away"). */
+.opt-status {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 600;
+  transition: background-color var(--dur, 320ms) var(--ease-out, ease-out);
+}
+.kit-pg__readouts > .opt-knobs {
+  grid-column: 1 / -1;
+}
