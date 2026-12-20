@@ -251,6 +251,7 @@ a:hover {
   font-size: 1.04em;
 }
 .prose .katex-display {
+  position: relative;
   overflow-x: auto;
   overflow-y: hidden;
   padding-block: 0.4em;

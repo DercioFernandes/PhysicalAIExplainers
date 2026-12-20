@@ -21,6 +21,7 @@ const html = katex.renderToString(tex, { displayMode: display, throwOnError: fal
 
 <style>
   .math--display {
+    position: relative; /* keeps KaTeX's absolutely positioned MathML inside the scroll box */
     margin-block: 1.2em;
     overflow-x: auto;
     overflow-y: hidden;

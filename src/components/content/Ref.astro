@@ -74,7 +74,7 @@ if (!entry) {
     width: max-content;
     max-width: min(20rem, 80vw);
     transform: translate(-50%, 4px);
-    display: grid;
+    display: none; /* hidden tooltips take no layout space (no phantom overflow) */
     gap: 0.25em;
     padding: 0.7em 0.85em;
     background: var(--paper);
@@ -93,14 +93,22 @@ if (!entry) {
     transition:
       opacity var(--dur) var(--ease-out),
       transform var(--dur) var(--ease-out),
-      visibility 0s linear var(--dur);
+      visibility 0s linear var(--dur),
+      display var(--dur) allow-discrete;
   }
   .cite:hover .cite__tip,
   .cite__link:focus-visible + .cite__tip {
+    display: grid;
     opacity: 1;
     visibility: visible;
     transform: translate(-50%, 0);
     transition-delay: 0s;
+  }
+  @starting-style {
+    .cite:hover .cite__tip,
+    .cite__link:focus-visible + .cite__tip {
+      opacity: 0;
+    }
   }
   /* Small screens: the tooltip becomes a card pinned to the bottom of the viewport,
      so it never runs off the edge (fixed elements add no scroll overflow). */
