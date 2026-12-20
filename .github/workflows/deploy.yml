@@ -5,7 +5,7 @@
 #
 # URL settings (read by astro.config.mjs):
 #   SITE_URL   origin the site is served from        default: https://derciofernandes.github.io
-#   BASE_PATH  sub-path the site lives under          default: /physical-ai-explainers  (= repo name)
+#   BASE_PATH  sub-path the site lives under          default: /<repo name>, taken from the repository
 #
 # - Repo renamed?  Set BASE_PATH to "/<new-repo-name>".
 # - User site (repo named derciofernandes.github.io) or a custom domain?
@@ -40,8 +40,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SITE_URL: https://derciofernandes.github.io
-  BASE_PATH: /physical-ai-explainers
+  # Derived from the repository, so renaming the repo can't break asset paths.
+  SITE_URL: https://${{ github.repository_owner }}.github.io
+  BASE_PATH: /${{ github.event.repository.name }}
 
 jobs:
   build:

@@ -21,7 +21,7 @@ function rehypeScrollableMath() {
 }
 
 const site = process.env.SITE_URL ?? 'https://derciofernandes.github.io';
-const base = process.env.BASE_PATH ?? '/physical-ai-explainers';
+const base = process.env.BASE_PATH ?? '/PhysicalAIExplainers';
 
 export default defineConfig({
   site,

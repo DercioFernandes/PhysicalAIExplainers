@@ -36,7 +36,7 @@ wide figures that span text plus margin, and full-bleed figures.
   Comment-token colours are nudged in global.css to pass AA on the paper backgrounds.
 - **Citations:** each topic's frontmatter lists `references`. The topic page puts them in `Astro.locals.references`
   before rendering the MDX; `<Ref id>` reads them to number citations. Numbers follow list order.
-- **Hosting:** GitHub Pages through GitHub Actions (`withastro/action`), with base `/physical-ai-explainers`.
+- **Hosting:** GitHub Pages through GitHub Actions (`withastro/action`), with base `/<repo name>` (currently `/PhysicalAIExplainers`), derived from the repo in the workflow.
   MuJoCo WASM runs single-threaded on Pages. Threaded builds need COOP/COEP; on Pages use `coi-serviceworker`,
   or move to Cloudflare Pages and use a `_headers` file.
 

@@ -19,12 +19,12 @@ Long-form pages that mix prose, math, code and live figures you can play with.
 
 ```sh
 npm install
-npm run dev        # http://localhost:4321/physical-ai-explainers/
+npm run dev        # http://localhost:4321/PhysicalAIExplainers/
 npm run build      # static site -> dist/
 npm run preview    # serve dist/ locally
 ```
 
-The site lives under the base path `/physical-ai-explainers/` (the GitHub Pages project URL), in dev too.
+The site lives under the base path `/PhysicalAIExplainers/` (the GitHub Pages project URL), in dev too.
 Set `BASE_PATH=/` to serve it from the root (see [Deploy](#deploy)).
 
 ## Project structure
@@ -288,7 +288,7 @@ island (`React.lazy(() => import('./heavy/ArmScene'))` behind a Start button), o
 
 - **Assets:** put `.wasm`, `.onnx` and MJCF/XML model files in `public/` (e.g. `public/sim/`, `public/models/`).
   They are served as-is. Always build their URLs with the base path, because the site lives under
-  `/physical-ai-explainers/` on GitHub Pages:
+  `/PhysicalAIExplainers/` on GitHub Pages:
 
   ```ts
   const modelUrl = `${import.meta.env.BASE_URL}models/policy.onnx`;
@@ -333,10 +333,10 @@ island (`React.lazy(() => import('./heavy/ArmScene'))` behind a Start button), o
 
 ### GitHub Pages (configured)
 
-1. Create a GitHub repo named `physical-ai-explainers` and push this project to its `main` branch.
+1. Create a GitHub repo (any name; the workflow derives the base path from it, currently `PhysicalAIExplainers`) and push this project to its `main` branch.
 2. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Every push to `main` runs `.github/workflows/deploy.yml` (or run it by hand from the Actions tab). The site goes live
-   at `https://derciofernandes.github.io/physical-ai-explainers/`.
+   at `https://derciofernandes.github.io/PhysicalAIExplainers/`.
 
 The workflow sets `SITE_URL` and `BASE_PATH`, which `astro.config.mjs` reads:
 
