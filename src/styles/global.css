@@ -17,6 +17,7 @@
   margin: 0;
 }
 html {
+  font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + 1rem);
@@ -60,9 +61,9 @@ textarea {
 
 a {
   color: inherit;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-  text-underline-offset: 0.18em;
-  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 2px;
   transition: text-decoration-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
 }
 a:hover {
@@ -70,9 +71,9 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid color-mix(in srgb, var(--focus) 70%, transparent);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 .visually-hidden {
@@ -111,13 +112,14 @@ a:hover {
   padding-inline: var(--gutter);
 }
 
-/* Small uppercase label used across the site */
+/* Small label used across the site: sentence case, quiet, never shouty. */
 .eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
 }
 
 /* ---------- Prose (explainer body) ----------
@@ -127,28 +129,27 @@ a:hover {
    Margin notes (.margin-note) float into the right margin column at >=1200px,
    and sit inline as a boxed note below that. */
 .prose {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: var(--step-0);
-  line-height: 1.65;
-  font-optical-sizing: auto;
+  line-height: 1.72;
+  color: var(--ink-2);
   max-width: var(--measure);
   hanging-punctuation: first;
 }
 .prose > * + * {
-  margin-top: 1.15em;
+  margin-top: 1.2em;
 }
 .prose :is(h2, h3, h4) {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-weight: 750;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink);
   text-wrap: balance;
 }
 .prose h2 {
   font-size: var(--step-2);
-  margin-top: 2.4em;
-  padding-top: 0.6em;
-  border-top: 1px solid var(--rule);
+  margin-top: 2.8em;
 }
 .prose h3 {
   font-size: var(--step-1);
@@ -166,6 +167,7 @@ a:hover {
 }
 .prose a {
   color: var(--accent);
+  font-weight: 550;
 }
 .prose :is(ul, ol) {
   padding-left: 1.3em;
@@ -177,10 +179,13 @@ a:hover {
   color: var(--ink-3);
 }
 .prose blockquote {
-  border-left: 3px solid var(--accent);
-  padding-left: 1.1em;
-  color: var(--ink-2);
-  font-style: italic;
+  padding: 1em 1.3em;
+  border-radius: var(--radius-m);
+  background: var(--surface-canvas);
+  color: var(--ink);
+  font-size: var(--step-1);
+  line-height: 1.5;
+  font-weight: 500;
 }
 .prose hr {
   border: 0;
@@ -188,7 +193,8 @@ a:hover {
   margin-block: 2.5em;
 }
 .prose strong {
-  font-weight: 650;
+  font-weight: 700;
+  color: var(--ink);
 }
 .prose em.placeholder,
 .prose .placeholder {
@@ -199,10 +205,10 @@ a:hover {
 .prose :not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.84em;
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  padding: 0.08em 0.35em;
-  border-radius: var(--radius-s);
+  background: var(--surface-canvas);
+  padding: 0.12em 0.4em;
+  border-radius: 6px;
+  color: var(--ink);
 }
 
 /* Code blocks (Shiki, dual theme via CSS variables) */
@@ -210,10 +216,9 @@ a:hover {
   font-family: var(--font-mono);
   font-size: 0.8em;
   line-height: 1.6;
-  padding: 1em 1.2em;
-  border-radius: var(--radius-m);
-  border: 1px solid var(--rule);
-  background: var(--paper-2) !important;
+  padding: 1.2em 1.4em;
+  border-radius: var(--radius-l);
+  background: var(--surface-canvas) !important;
   overflow-x: auto;
   tab-size: 2;
 }
@@ -292,8 +297,8 @@ a:hover {
 .prose .margin-note {
   font-family: var(--font-sans);
   font-size: var(--step--1);
-  line-height: 1.5;
-  color: var(--ink-2);
+  line-height: 1.55;
+  color: var(--ink-3);
 }
 
 @media (min-width: 75em) {
@@ -309,6 +314,46 @@ a:hover {
     margin-right: calc(-1 * (var(--margin-col) + var(--col-gap)));
     margin-top: 0.3em;
     margin-bottom: 1em;
+  }
+}
+
+/* ---------- Fluid motion ----------
+   1. Smooth page-to-page navigation: native cross-document View Transitions (no JS router,
+      so page scripts keep working). Topic titles morph from card to page via a shared
+      view-transition-name set in TopicCard and TopicHeader.
+   2. Scroll reveal: content fades and rises into place as it enters the viewport
+      (scroll-driven animations; browsers without support just show it). */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-group(*) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal,
+    .prose > :is(figure, .islot, .callout, .playground, blockquote, pre, table) {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
   }
 }
 

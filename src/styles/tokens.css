@@ -3,34 +3,40 @@
    dark adds black #0A0A0A and graphite #221B1B. */
 
 :root {
-  /* Type */
-  --font-serif: 'Newsreader Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* Type: one friendly, highly readable family for everything, mono only for numbers in widgets. */
+  --font-sans: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: var(--font-sans); /* legacy alias: the site no longer uses a serif */
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-  --step--2: clamp(0.72rem, 0.7rem + 0.1vw, 0.78rem);
-  --step--1: clamp(0.84rem, 0.82rem + 0.12vw, 0.9rem);
-  --step-0: clamp(1.06rem, 1rem + 0.3vw, 1.22rem); /* body serif, ~19-20px desktop */
+  --step--2: clamp(0.78rem, 0.76rem + 0.1vw, 0.84rem);
+  --step--1: clamp(0.88rem, 0.86rem + 0.12vw, 0.95rem);
+  --step-0: clamp(1.06rem, 1.01rem + 0.25vw, 1.2rem); /* body, ~19px desktop */
   --step-1: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
-  --step-2: clamp(1.5rem, 1.3rem + 1vw, 2rem);
-  --step-3: clamp(1.9rem, 1.5rem + 2vw, 2.9rem);
-  --step-4: clamp(2.4rem, 1.7rem + 3.5vw, 4.4rem);
+  --step-2: clamp(1.55rem, 1.35rem + 1vw, 2.1rem);
+  --step-3: clamp(2rem, 1.6rem + 2vw, 3.1rem);
+  --step-4: clamp(2.5rem, 1.8rem + 3.6vw, 4.6rem);
 
   /* Layout */
-  --measure: 40rem;          /* text column, ~68ch of serif */
-  --margin-col: 15rem;       /* margin notes column (>= 1200px) */
-  --toc-col: 13rem;          /* sticky table of contents (>= 1200px) */
-  --col-gap: 3rem;
-  --page-max: 76rem;
-  --gutter: clamp(1rem, 4vw, 2rem);
-  --header-h: 3.75rem;
+  --measure: 38rem;          /* text column: short lines are easier to read */
+  --margin-col: 14rem;       /* side notes (>= 1200px) */
+  --toc-col: 12rem;          /* sticky contents (>= 1200px) */
+  --col-gap: 3.5rem;
+  --page-max: 74rem;
+  --gutter: clamp(1.1rem, 4vw, 2.25rem);
+  --header-h: 4rem;
 
-  --radius-s: 4px;
-  --radius-m: 8px;
-  --radius-l: 14px;
+  --radius-s: 8px;
+  --radius-m: 14px;
+  --radius-l: 24px;          /* interactive canvases and cards */
+  --radius-pill: 999px;
 
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur: 180ms;
+  /* Motion: calm and fluid. Springs via linear(), with plain fallbacks where unsupported. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);          /* expo-out: fast start, long soft landing */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+  --dur-fast: 160ms;
+  --dur: 280ms;
+  --dur-slow: 560ms;
 
   /* Color: light. Palette: #022B3A navy, #1F7A8C teal, #BFDBF7 sky, #E1E5F2 mist, #FFFFFF.
      In-between shades are mixes of those; all text pairs checked for WCAG AA. */
@@ -54,7 +60,9 @@
   --green-soft: #c7dee2;
 
   --focus: #1f7a8c;
-  --shadow: 0 1px 2px rgb(2 43 58 / 0.06), 0 6px 24px -8px rgb(2 43 58 / 0.14);
+  --shadow: 0 1px 2px rgb(2 43 58 / 0.05), 0 8px 28px -10px rgb(2 43 58 / 0.16);
+  --shadow-lift: 0 2px 6px rgb(2 43 58 / 0.06), 0 22px 48px -18px rgb(2 43 58 / 0.28);
+  --surface-canvas: #f3f5fa;   /* interactive canvases */
   --selection: #bfdbf7;
 
   color-scheme: light;
@@ -84,6 +92,8 @@
 
   --focus: #74adb8;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 28px -10px rgb(0 0 0 / 0.7);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 52px -18px rgb(0 0 0 / 0.85);
+  --surface-canvas: #171313;
   --selection: #1f7a8c;
 
   color-scheme: dark;
