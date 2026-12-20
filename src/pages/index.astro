@@ -1,0 +1,6 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getTopics } from '../lib/topics';
+const topics = await getTopics();
+---
+<BaseLayout><div class="container"><ul>{topics.map((t) => <li>{t.data.title}</li>)}</ul></div></BaseLayout>

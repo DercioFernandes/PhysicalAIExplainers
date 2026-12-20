@@ -1,0 +1,299 @@
+@import './tokens.css';
+
+/* ---------- Reset-ish ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 1rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+body {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-x: clip; /* full-bleed figures use 100vw; clip keeps sticky working */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+img {
+  height: auto;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+::selection {
+  background: var(--selection);
+}
+
+a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.5rem 0.9rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-s);
+  font-weight: 500;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* ---------- Page container ---------- */
+.container {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Small uppercase label used across the site */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ---------- Prose (explainer body) ----------
+   .prose is a single text column (--measure). Figures can break out:
+     .l-wide  -> text column + right margin column (>=1200px), slight bleed below
+     .l-full  -> full viewport width
+   Margin notes (.margin-note) float into the right margin column at >=1200px,
+   and sit inline as a boxed note below that. */
+.prose {
+  font-family: var(--font-serif);
+  font-size: var(--step-0);
+  line-height: 1.65;
+  font-optical-sizing: auto;
+  max-width: var(--measure);
+  hanging-punctuation: first;
+}
+.prose > * + * {
+  margin-top: 1.15em;
+}
+.prose :is(h2, h3, h4) {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.prose h2 {
+  font-size: var(--step-2);
+  margin-top: 2.4em;
+  padding-top: 0.6em;
+  border-top: 1px solid var(--rule);
+}
+.prose h3 {
+  font-size: var(--step-1);
+  margin-top: 1.8em;
+}
+.prose h4 {
+  font-size: var(--step-0);
+  margin-top: 1.5em;
+}
+.prose :is(h2, h3, h4) + * {
+  margin-top: 0.6em;
+}
+.prose p {
+  text-wrap: pretty;
+}
+.prose a {
+  color: var(--accent);
+}
+.prose :is(ul, ol) {
+  padding-left: 1.3em;
+}
+.prose li + li {
+  margin-top: 0.35em;
+}
+.prose li::marker {
+  color: var(--ink-3);
+}
+.prose blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 1.1em;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin-block: 2.5em;
+}
+.prose strong {
+  font-weight: 650;
+}
+.prose em.placeholder,
+.prose .placeholder {
+  color: var(--ink-3);
+}
+
+/* Inline code */
+.prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  padding: 0.08em 0.35em;
+  border-radius: var(--radius-s);
+}
+
+/* Code blocks (Shiki, dual theme via CSS variables) */
+.prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  line-height: 1.6;
+  padding: 1em 1.2em;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--rule);
+  background: var(--paper-2) !important;
+  overflow-x: auto;
+  tab-size: 2;
+}
+.prose pre code {
+  font-family: inherit;
+}
+.astro-code,
+.astro-code span {
+  color: var(--shiki-light);
+}
+[data-theme='dark'] .astro-code,
+[data-theme='dark'] .astro-code span {
+  color: var(--shiki-dark);
+}
+
+/* Tables */
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+}
+.prose :is(th, td) {
+  text-align: left;
+  padding: 0.5em 0.75em;
+  border-bottom: 1px solid var(--rule);
+}
+.prose th {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* Math (KaTeX) */
+.prose .katex {
+  font-size: 1.04em;
+}
+.prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.4em;
+}
+
+/* Break-out widths */
+.prose .l-wide,
+.prose .l-full {
+  max-width: none;
+}
+.prose .l-wide {
+  width: min(100vw - 2 * var(--gutter), var(--measure) + 6rem);
+  margin-left: max(-3rem, min(0px, calc((var(--measure) - (100vw - 2 * var(--gutter))) / 2)));
+}
+.prose .l-full {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+}
+
+/* Margin notes */
+.prose .margin-note {
+  font-family: var(--font-sans);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+@media (min-width: 75em) {
+  /* 1200px: right margin column opens */
+  .prose .l-wide {
+    width: calc(var(--measure) + var(--col-gap) + var(--margin-col));
+    margin-left: 0;
+  }
+  .prose .margin-note {
+    float: right;
+    clear: right;
+    width: var(--margin-col);
+    margin-right: calc(-1 * (var(--margin-col) + var(--col-gap)));
+    margin-top: 0.3em;
+    margin-bottom: 1em;
+  }
+}
+
+/* Reduced motion everywhere */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,59 @@
+---
+import { site } from '../../site.config';
+import { url } from '../../lib/topics';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container inner">
+    <p class="sig">
+      <span class="name">{site.title}</span>
+      <span class="by">Written and built by {site.author}, {year}.</span>
+    </p>
+    <ul class="links">
+      <li><a href={url('/path/')}>Learning path</a></li>
+      <li><a href={url('/about/')}>About</a></li>
+      <li><a href={site.links.github} rel="noopener">GitHub</a></li>
+      <li><a href={site.links.simDemo} rel="noopener">Robot sim demo</a></li>
+    </ul>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: clamp(4rem, 10vw, 8rem);
+    border-top: 1px solid var(--rule);
+    padding-block: 2rem 3rem;
+    font-size: var(--step--1);
+    color: var(--ink-2);
+  }
+  .inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .sig {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .name {
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    list-style: none;
+    padding: 0;
+  }
+  .links a {
+    display: inline-block;
+    padding-block: 0.3rem;
+  }
+</style>
