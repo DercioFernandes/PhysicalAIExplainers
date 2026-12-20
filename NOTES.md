@@ -46,6 +46,21 @@ wide figures that span text plus margin, and full-bleed figures.
 - An independent QA pass (web-qa agent) reported 17 defects; all were fixed and re-verified (math sizing, header blur, Shiki contrast,
   tooltip Escape, figure legibility on mobile, equation scroll hints, card alignment, a11y names, 404 page, OG meta and more).
 
+## Math foundations track (added 2026-12-20)
+- New `track` frontmatter field (`math` | `main`). The landing page groups cards into Stage 1 / Stage 2; the path graph tints math nodes.
+- Four explainers written in full by agents and marked `status: draft` for the owner to review:
+  Linear Algebra, Calculus & Gradients, Probability & Statistics, Optimization. Each has an interactive island in
+  `src/components/islands/math/`. Worked numbers were recomputed by the writers.
+- Claims the writers flagged for a human check: tf2 internals (quaternion storage), the CLIP cosine-similarity training
+  description, PyTorch's ReLU'(0) = 0, the RT-2-style "256 action bins", CHOMP/TrajOpt smoothness costs, and the uncited
+  robot-learning one-liners in Probability (TRPO KL, SAC max-entropy, DDPM ELBO). All are phrased cautiously.
+- Known: on narrow screens a line can break between inline math and the punctuation after it.
+
+## Theme (2026-12-20)
+Owner palette. Light: #022B3A, #1F7A8C, #BFDBF7, #E1E5F2, #FFFFFF. Dark: #0A0A0A, #221B1B, #022B3A, #1F7A8C, #FFFFFF.
+In-between shades are mixes, and every text pair was checked for AA. `--teal` (the secondary figure colour) is the sky hue
+darkened (#235c95) or lightened (#91c2f3 in dark), so it stays distinct from the teal accent and the navy ink.
+
 ## Open questions / next steps
 - Replace placeholder intro, about text and the sim demo URL (`src/site.config.ts`).
 - Write explainers topic by topic.

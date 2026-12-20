@@ -1,0 +1,572 @@
+---
+title: Optimization
+subtitle: 'How a robot learns anything at all: guess, measure how wrong you are, take a small step downhill, repeat.'
+status: draft
+difficulty: intermediate
+readingTime: 30
+tags: [math, foundations, training, gradient-descent]
+prerequisites: [calculus, probability]
+track: math
+order: 4
+references:
+  - id: goodfellow2016deep
+    authors: Goodfellow, I., Bengio, Y. and Courville, A.
+    title: Deep Learning
+    venue: MIT Press
+    year: 2016
+    url: https://www.deeplearningbook.org/
+    note: Chapter 8, "Optimization for Training Deep Models", covers almost everything on this page in more depth.
+  - id: goh2017momentum
+    authors: Goh, G.
+    title: Why Momentum Really Works
+    venue: Distill
+    year: 2017
+    url: https://distill.pub/2017/momentum/
+  - id: kingma2015adam
+    authors: Kingma, D. P. and Ba, J.
+    title: 'Adam: A Method for Stochastic Optimization'
+    venue: International Conference on Learning Representations (ICLR)
+    year: 2015
+    url: https://arxiv.org/abs/1412.6980
+  - id: ruder2016overview
+    authors: Ruder, S.
+    title: An overview of gradient descent optimization algorithms
+    venue: arXiv preprint arXiv:1609.04747
+    year: 2016
+    url: https://arxiv.org/abs/1609.04747
+  - id: boyd2004convex
+    authors: Boyd, S. and Vandenberghe, L.
+    title: Convex Optimization
+    venue: Cambridge University Press
+    year: 2004
+    url: https://web.stanford.edu/~boyd/cvxbook/
+    note: Free PDF on the authors' page. The standard reference for convexity and constrained optimization.
+---
+
+import GradientDescent from '../../components/islands/math/GradientDescent.tsx';
+
+## Intro
+
+Almost everything a robot "learns" in this series is found the same way. Start with a guess. Measure how wrong the guess is with a single number. Change the guess a little in the direction that makes that number smaller. Repeat a few thousand (or a few million) times.
+
+That loop is **optimization**, and it sits underneath nearly every topic that follows. Training a neural network policy is optimization. Fitting a camera calibration is optimization. Finding the joint angles that put a gripper on a cup is optimization. Smoothing a jerky trajectory so the motors don't scream is optimization. Even "the robot learned from demonstrations" means "we minimized a number that measures how far the robot's actions are from the demonstrated ones".
+
+You already have the two tools you need. From Calculus & Gradients you know that the gradient points in the direction of steepest ascent. From Probability & Statistics you know that maximum likelihood turns "fit the data" into "maximize a number". This page puts them together: flip the gradient around, walk downhill, and learn the handful of tricks that make that walk fast and stable in practice.
+
+By the end you will be able to read a line like `torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)` and know what every part of it is doing.
+
+## Core idea
+
+### What an optimization problem is
+
+Every optimization problem has three ingredients.
+
+1. **Parameters.** The knobs you are allowed to turn. We collect them in one vector and call it $\theta$ (the Greek letter theta). For a line it might be two numbers; for a policy network it might be 50 million.
+2. **An objective**, also called a **loss** or **cost**. A function $L(\theta)$ that takes the parameters and returns one number saying how bad they are. Lower is better.
+3. **The goal: minimize.** Find the parameters that make the loss as small as possible.
+
+The compact way to write the goal is
+
+$$
+\theta^\star = \arg\min_{\theta} L(\theta)
+$$
+
+Read it as: "$\theta^\star$ (theta-star) is the value of $\theta$ at which $L$ is smallest". The $\min$ alone would give you the smallest *loss value*; $\arg\min$ gives you the *argument*, the parameters that achieve it. That is what you actually want to keep.
+
+<Aside label="Max or min?">Maximizing $R(\theta)$ is the same as minimizing $-R(\theta)$, so everything here works for rewards and likelihoods too. By convention, machine learning almost always talks about minimizing.</Aside>
+
+Here are four robotics problems wearing this same costume.
+
+**Fitting a line to sensor data.** You are calibrating a cheap range sensor against a ruler. At true distances 1, 2 and 3 metres it reads 2.1, 3.9 and 6.0. You suspect a linear relationship, reading $\approx w \cdot \text{distance} + b$. The parameters are $\theta = (w, b)$. A natural loss is the average squared miss. With a bad guess $w = 1$, $b = 0$ the predictions are 1, 2, 3, the misses are $-1.1$, $-1.9$, $-3.0$, and the loss is $(1.21 + 3.61 + 9.00)/3 \approx 4.61$. With $w = 2$, $b = 0$ the predictions are 2, 4, 6, the misses are $-0.1$, $0.1$, $0$, and the loss drops to $(0.01 + 0.01 + 0)/3 \approx 0.0067$. Better guess, smaller number. Optimization automates the guessing.
+
+**Training a policy.** In behaviour cloning, $\theta$ is every weight in the network $\pi_\theta$, and the loss measures how far the network's action $\pi_\theta(o)$ is from the action $a$ a human demonstrated for observation $o$, averaged over the dataset. Same recipe, many more knobs.
+
+**Inverse kinematics.** Your arm has joint angles $q$ (a vector, one entry per joint), and forward kinematics $\text{FK}(q)$ tells you where the gripper ends up. You want the gripper at a target position $x_{\text{target}}$. Inverse kinematics can be written as
+
+$$
+q^\star = \arg\min_q \; \lVert \text{FK}(q) - x_{\text{target}} \rVert^2
+$$
+
+where $\lVert \cdot \rVert$ is the length of a vector from Linear Algebra. The loss is the squared distance between where the gripper is and where you want it. Here the parameters are not network weights; they are joint angles. Optimization does not care.
+
+**Smooth trajectories.** A planned path is a list of joint configurations $q_1, q_2, \dots, q_T$, one per time step. A path that jerks back and forth is hard on the motors. The quantity $q_{t+1} - 2q_t + q_{t-1}$ is a finite-difference estimate of acceleration at step $t$ (it is the change in velocity: $(q_{t+1} - q_t) - (q_t - q_{t-1})$). Summing its squared length over the path,
+
+$$
+L_{\text{smooth}}(q_1, \dots, q_T) = \sum_{t=2}^{T-1} \lVert q_{t+1} - 2q_t + q_{t-1} \rVert^2,
+$$
+
+gives a loss that is small for smooth paths. Trajectory optimizers such as CHOMP and TrajOpt minimize smoothness costs built from finite differences like this one (some penalize velocities, some accelerations), plus terms that keep the path away from obstacles.
+
+<Callout type="key-idea">
+  An optimization problem is a choice of **parameters** $\theta$ and a **loss** $L(\theta)$ that scores them with one number. "Learning" means searching for the $\theta$ with the smallest loss.
+</Callout>
+
+### Loss functions
+
+The loss is where you tell the optimizer what you care about. Two losses cover most of robot learning.
+
+**Mean squared error (MSE)** is the one you just used for the sensor. If you have $N$ examples, the model predicts $\hat{y}_i$ for example $i$ and the truth is $y_i$, then
+
+$$
+L_{\text{MSE}} = \frac{1}{N} \sum_{i=1}^{N} (\hat{y}_i - y_i)^2 .
+$$
+
+Squaring makes every miss positive and punishes big misses much more than small ones: a miss of 3 costs 9, a miss of 0.1 costs 0.01. MSE is the default for continuous outputs like joint targets or end-effector positions.
+
+**Cross-entropy** is the default when the model outputs probabilities over a set of choices, like "which of 256 bins does this action fall into" (the way some VLAs discretize actions). If the model gives probability $p$ to the correct answer, the loss for that example is $-\log p$.
+
+<Aside label="log">Throughout, $\log$ is the natural logarithm, as in Probability & Statistics.</Aside>
+
+Concrete numbers help. If the model is confident and right, $p = 0.9$, the loss is $-\log 0.9 \approx 0.105$. A coin flip, $p = 0.5$, costs $-\log 0.5 \approx 0.693$. Confident and wrong, $p = 0.01$ on the correct answer, costs $-\log 0.01 \approx 4.61$. The loss grows without bound as $p \to 0$, so confident mistakes hurt a lot.
+
+You have seen this before. In Probability & Statistics, maximum likelihood chose the parameters that make the observed data most probable. Maximizing a likelihood is the same as minimizing its **negative log-likelihood** (NLL), and the NLL of a categorical prediction is exactly cross-entropy. MSE has the same origin: if you assume the target is the prediction plus Gaussian noise with a fixed variance $\sigma^2$, the negative log-likelihood of one example is
+
+$$
+-\log \mathcal{N}(y;\, \hat{y}, \sigma^2) = \frac{(y - \hat{y})^2}{2\sigma^2} + \log\!\left(\sigma\sqrt{2\pi}\right),
+$$
+
+which is the squared error, scaled by a constant, plus a constant. Constants don't move the minimum, so minimizing MSE *is* maximum likelihood under Gaussian noise.
+
+<Callout type="key-idea">
+  Most losses are negative log-likelihoods in disguise. MSE assumes Gaussian noise on continuous outputs; cross-entropy is the likelihood of discrete choices. Picking a loss is picking an assumption about your data.
+</Callout>
+
+### The loss landscape
+
+Here is the picture to keep in your head. Imagine every possible parameter setting as a location on a map, and the loss at that location as the height of the ground. The result is a **loss landscape**: hills where the parameters are bad, valleys where they are good. Optimization is the search for the lowest valley.
+
+With one parameter the landscape is a curve. With two it is a surface, which we usually draw from above as a **contour map**: each closed line connects points of equal loss, like the height lines on a hiking map. With 50 million parameters you can't draw it at all, but the intuition from one and two dimensions carries over surprisingly well.
+
+You can't see the whole landscape. Evaluating the loss everywhere is hopeless. What you *can* do, cheaply, is stand at one spot and feel the slope under your feet. That slope is the gradient.
+
+### Gradient descent
+
+From Calculus & Gradients: the gradient $\nabla L(\theta)$ is the vector of partial derivatives, and it points in the direction in which $L$ increases fastest. So the direction of fastest *decrease* is $-\nabla L(\theta)$. **Gradient descent** takes a small step that way, over and over:
+
+$$
+\theta_{k+1} = \theta_k - \eta \, \nabla L(\theta_k)
+$$
+
+- $\theta_k$ is the parameter vector after $k$ steps; $\theta_0$ is your starting guess.
+- $\eta$ (the Greek letter eta) is the **learning rate**, a small positive number that sets the step size.
+- The minus sign is what turns "uphill" into "downhill".
+
+That's the whole algorithm. Let's run it by hand.
+
+**A worked example.** Take one parameter $w$ and the loss $L(w) = (w - 3)^2$. You can see the answer already: the loss is zero at $w = 3$ and positive everywhere else. Pretend you can't, and let gradient descent find it.
+
+The derivative is $L'(w) = 2(w - 3)$. Start at $w_0 = 0$ with learning rate $\eta = 0.1$.
+
+- **Step 0.** $w_0 = 0$. Loss $(0 - 3)^2 = 9$. Gradient $2(0 - 3) = -6$. Update: $w_1 = 0 - 0.1 \times (-6) = 0.6$.
+- **Step 1.** $w_1 = 0.6$. Loss $(0.6 - 3)^2 = (-2.4)^2 = 5.76$. Gradient $2(-2.4) = -4.8$. Update: $w_2 = 0.6 - 0.1 \times (-4.8) = 1.08$.
+- **Step 2.** $w_2 = 1.08$. Loss $(-1.92)^2 = 3.6864$. Gradient $-3.84$. Update: $w_3 = 1.08 + 0.384 = 1.464$.
+- **Step 3.** $w_3 = 1.464$. Loss $(-1.536)^2 = 2.359296$.
+
+Notice two things. The gradient is negative (the curve slopes down to the right), so subtracting it moves $w$ *right*, towards 3. And the steps shrink on their own, from 0.6 to 0.48 to 0.384, because the slope flattens as you approach the bottom. You never told it to slow down.
+
+<Figure label="Figure 1" caption="Gradient descent on L(w) = (w − 3)² with η = 0.1, starting at w₀ = 0. Each step is smaller than the last because the slope gets gentler near the minimum at w = 3." minWidth="420px">
+  <svg viewBox="0 0 520 270" role="img" aria-label="A parabola with its minimum at w equals 3. Four dots at w equals 0, 0.6, 1.08 and 1.464 step down the left side of the curve towards the minimum, with shrinking gaps.">
+    <title>Gradient descent steps on a parabola</title>
+    <defs>
+      <marker id="opt-a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)" />
+      </marker>
+    </defs>
+    <line x1="15" x2="505" y1="230" y2="230" stroke="var(--rule-strong)" stroke-width="1.5" />
+    <g font-family="var(--font-mono)" font-size="13" fill="var(--ink-3)" text-anchor="middle">
+      <text x="50" y="250">0</text><text x="120" y="250">1</text><text x="190" y="250">2</text><text x="260" y="250">3</text><text x="330" y="250">4</text><text x="400" y="250">5</text><text x="470" y="250">6</text>
+      <text x="500" y="222" text-anchor="end" font-style="italic">w</text>
+    </g>
+    <text x="300" y="40" font-family="var(--font-mono)" font-size="14" fill="var(--ink-2)">L(w) = (w − 3)²</text>
+    <path d="M15,34 Q260,426 505,34" fill="none" stroke="var(--ink)" stroke-width="2" />
+    <path d="M50,86 L90,135.4" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#opt-a1)" />
+    <path d="M92,137.8 L123.6,169.4" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#opt-a1)" />
+    <path d="M125.6,171 L150.5,190.7" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#opt-a1)" />
+    <g stroke="var(--rule-strong)" stroke-dasharray="2 3">
+      <line x1="50" x2="50" y1="92" y2="230" /><line x1="92" x2="92" y1="144" y2="230" /><line x1="125.6" x2="125.6" y1="177" y2="230" /><line x1="152.5" x2="152.5" y1="198" y2="230" />
+    </g>
+    <g fill="var(--accent)">
+      <circle cx="50" cy="86" r="5" /><circle cx="92" cy="137.8" r="5" /><circle cx="125.6" cy="171" r="5" /><circle cx="152.5" cy="192.3" r="5" />
+    </g>
+    <g font-family="var(--font-mono)" font-size="13" fill="var(--ink)">
+      <text x="60" y="80">w₀ (loss 9)</text>
+      <text x="102" y="132">w₁ (5.76)</text>
+      <text x="135" y="166">w₂ (3.69)</text>
+      <text x="162" y="188">w₃ (2.36)</text>
+    </g>
+    <path d="M254,224 L266,236 M254,236 L266,224" stroke="var(--teal)" stroke-width="2" />
+    <text x="260" y="205" text-anchor="middle" font-family="var(--font-sans)" font-size="13" fill="var(--ink-2)">minimum, w = 3</text>
+  </svg>
+</Figure>
+
+If you want to check the numbers yourself, this is the whole thing in Python:
+
+```python
+w, eta = 0.0, 0.1
+for k in range(4):
+    loss = (w - 3) ** 2
+    grad = 2 * (w - 3)
+    print(k, round(w, 4), round(loss, 4))
+    w = w - eta * grad
+# 0 0.0 9.0
+# 1 0.6 5.76
+# 2 1.08 3.6864
+# 3 1.464 2.3593
+```
+
+There is a pattern hiding in those numbers. Subtract 3 from both sides of the update: $w_{k+1} - 3 = (w_k - 3) - 0.1 \cdot 2(w_k - 3) = 0.8\,(w_k - 3)$. The distance to the answer shrinks by a factor of 0.8 every step: $-3$, then $-2.4$, then $-1.92$, then $-1.536$. And since the loss is that distance squared, the loss shrinks by $0.8^2 = 0.64$ each step: $9 \times 0.64 = 5.76$, $5.76 \times 0.64 = 3.6864$. Hold on to that factor; it explains the next section.
+
+<Callout type="key-idea">
+  Gradient descent repeats one move: $\theta \leftarrow \theta - \eta \nabla L(\theta)$. Feel the slope, step the opposite way, scaled by the learning rate. Near a minimum the slope shrinks, so the steps shrink too.
+</Callout>
+
+### The learning rate
+
+The learning rate is the knob you will touch most often, and the one most likely to ruin your day.
+
+Redo the algebra above with a general $\eta$ instead of 0.1. The update becomes
+
+$$
+w_{k+1} - 3 = (1 - 2\eta)\,(w_k - 3).
+$$
+
+Every step multiplies the distance to the minimum by $(1 - 2\eta)$. Everything depends on that factor:
+
+- $\eta = 0.05$: factor $0.9$. You get there, slowly. **Too small.**
+- $\eta = 0.3$: factor $0.4$. Fast and steady. **About right.**
+- $\eta = 0.5$: factor $0$. You land exactly on $w = 3$ in one step (a coincidence of this perfect parabola).
+- $\eta = 0.9$: factor $-0.8$. The minus sign means you jump *over* the minimum to the other side each time, but the distance still shrinks. **Too big: bouncing.**
+- $\eta = 1.1$: factor $-1.2$. You overshoot by more than you started with, every step. The loss grows forever. **Diverging.**
+
+<Figure width="wide" label="Figure 2" caption="Four gradient descent steps on the same parabola L(w) = (w − 3)², starting at w₀ = 0 (hollow dot), with four learning rates. With η = 1.1 the fourth step lands so far up the curve (loss ≈ 38.7) that it is off the chart." minWidth="760px">
+  <svg viewBox="0 0 860 260" role="img" aria-label="Four panels, each the same parabola. Learning rate 0.05 creeps slowly down the left side. Learning rate 0.3 reaches the bottom in a few steps. Learning rate 0.9 bounces from side to side while slowly settling. Learning rate 1.1 bounces from side to side while climbing higher every step.">
+    <title>Effect of the learning rate</title>
+    <g font-family="var(--font-sans)">
+      <g>
+        <rect x="5" y="10" width="200" height="240" rx="8" fill="var(--paper-2)" stroke="var(--rule)" />
+        <path d="M15,50 Q105,350 195,50" fill="none" stroke="var(--ink-3)" stroke-width="1.5" />
+        <path d="M55.9,155.4 L60.8,163.9 L65.2,170.7 L69.2,176.3 L72.8,180.8" fill="none" stroke="var(--accent)" stroke-width="1.5" />
+        <circle cx="55.9" cy="155.4" r="4.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.5" />
+        <g fill="var(--accent)"><circle cx="60.8" cy="163.9" r="3.5" /><circle cx="65.2" cy="170.7" r="3.5" /><circle cx="69.2" cy="176.3" r="3.5" /><circle cx="72.8" cy="180.8" r="3.5" /></g>
+        <text x="105" y="225" text-anchor="middle" fill="var(--ink)" font-size="15" font-family="var(--font-mono)">η = 0.05</text>
+        <text x="105" y="243" text-anchor="middle" fill="var(--ink-3)" font-size="13">too small</text>
+      </g>
+      <g>
+        <rect x="220" y="10" width="200" height="240" rx="8" fill="var(--paper-2)" stroke="var(--rule)" />
+        <path d="M230,50 Q320,350 410,50" fill="none" stroke="var(--ink-3)" stroke-width="1.5" />
+        <path d="M270.9,155.4 L300.4,192.9 L312.1,198.9 L316.9,199.8 L318.7,200" fill="none" stroke="var(--accent)" stroke-width="1.5" />
+        <circle cx="270.9" cy="155.4" r="4.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.5" />
+        <g fill="var(--accent)"><circle cx="300.4" cy="192.9" r="3.5" /><circle cx="312.1" cy="198.9" r="3.5" /><circle cx="316.9" cy="199.8" r="3.5" /><circle cx="318.7" cy="200" r="3.5" /></g>
+        <text x="320" y="225" text-anchor="middle" fill="var(--ink)" font-size="15" font-family="var(--font-mono)">η = 0.3</text>
+        <text x="320" y="243" text-anchor="middle" fill="var(--ink-3)" font-size="13">about right</text>
+      </g>
+      <g>
+        <rect x="435" y="10" width="200" height="240" rx="8" fill="var(--paper-2)" stroke="var(--rule)" />
+        <path d="M445,50 Q535,350 625,50" fill="none" stroke="var(--ink-3)" stroke-width="1.5" />
+        <path d="M485.9,155.4 L574.3,171.4 L503.6,181.7 L560.1,188.3 L514.9,192.5" fill="none" stroke="var(--accent)" stroke-width="1.5" />
+        <circle cx="485.9" cy="155.4" r="4.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.5" />
+        <g fill="var(--accent)"><circle cx="574.3" cy="171.4" r="3.5" /><circle cx="503.6" cy="181.7" r="3.5" /><circle cx="560.1" cy="188.3" r="3.5" /><circle cx="514.9" cy="192.5" r="3.5" /></g>
+        <text x="535" y="225" text-anchor="middle" fill="var(--ink)" font-size="15" font-family="var(--font-mono)">η = 0.9</text>
+        <text x="535" y="243" text-anchor="middle" fill="var(--ink-3)" font-size="13">too big: bounces</text>
+      </g>
+      <g>
+        <rect x="650" y="10" width="200" height="240" rx="8" fill="var(--paper-2)" stroke="var(--rule)" />
+        <path d="M660,50 Q750,350 840,50" fill="none" stroke="var(--ink-3)" stroke-width="1.5" />
+        <path d="M700.9,155.4 L808.9,135.7 L679.3,107.5 L834.8,66.7" fill="none" stroke="var(--accent)" stroke-width="1.5" />
+        <circle cx="700.9" cy="155.4" r="4.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.5" />
+        <g fill="var(--accent)"><circle cx="808.9" cy="135.7" r="3.5" /><circle cx="679.3" cy="107.5" r="3.5" /><circle cx="834.8" cy="66.7" r="3.5" /></g>
+        <text x="750" y="225" text-anchor="middle" fill="var(--ink)" font-size="15" font-family="var(--font-mono)">η = 1.1</text>
+        <text x="750" y="243" text-anchor="middle" fill="var(--ink-3)" font-size="13">way too big: diverges</text>
+      </g>
+    </g>
+  </svg>
+</Figure>
+
+The rule is: gradient descent on this loss converges exactly when $|1 - 2\eta| < 1$, which works out to $0 < \eta < 1$.
+
+Where did the 2 come from? It is the **curvature** of the loss, its second derivative: $L''(w) = 2$. For any quadratic loss with curvature $a$, meaning $L(w) = \tfrac{a}{2}(w - w^\star)^2$, the same algebra gives a factor of $(1 - \eta a)$, and the condition becomes
+
+$$
+0 < \eta < \frac{2}{a}.
+$$
+
+Read it like this: **the sharper the valley, the smaller your steps must be.** A steep, narrow valley punishes big steps by flinging you up the opposite wall.
+
+<Aside label="Hessian">The matrix of all second derivatives, $H_{ij} = \partial^2 L / \partial\theta_i \partial\theta_j$, is called the Hessian. For a quadratic bowl, the curvatures along its principal directions are the eigenvalues of $H$, from Linear Algebra.</Aside>
+
+With many parameters, the valley can be sharp in one direction and gentle in another, like a long narrow trough. The learning rate has to satisfy the condition for the *sharpest* direction (largest curvature), or you diverge. But that same small step is painfully slow along the *gentle* direction. The result is the classic zig-zag: bouncing between the steep walls while creeping along the floor. You will see exactly this in the interactive figure below. It is also why poorly scaled inputs hurt so much, as we will see in the training-loop section.
+
+Real losses aren't perfect quadratics, so there is no exact formula for the best learning rate of a neural network. But near any smooth minimum the loss looks roughly quadratic, so the intuition holds: too small wastes time, too big bounces or explodes, and the limit is set by the sharpest curvature.
+
+<Callout type="key-idea">
+  On a quadratic with curvature $a$, gradient descent converges if and only if $0 < \eta < 2/a$. Steep directions cap the learning rate; gentle directions then make progress slowly. That tension is behind most of the tricks that follow.
+</Callout>
+
+### Local minima, saddle points and convexity
+
+A landscape can have more than one valley. A **local minimum** is a point lower than everything right around it. The **global minimum** is the lowest point anywhere. Gradient descent only feels the local slope, so it rolls into whichever valley it starts above, and stays there.
+
+<Figure label="Figure 3" caption="L(w) = (w² − 1)² + 0.3w has two valleys. Start at w = −0.3 and gradient descent (with a small learning rate) rolls left into the global minimum; start at w = 0.4 and it rolls right into the local one. The top of the hump also has zero slope." minWidth="460px">
+  <svg viewBox="0 0 560 270" role="img" aria-label="A curve with two dips. The left dip is deeper and labelled global minimum; the right dip is shallower and labelled local minimum. A hump between them is labelled zero slope, local maximum. Two start points near the hump have arrows pointing into different dips.">
+    <title>Local and global minima</title>
+    <defs>
+      <marker id="opt-a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)" />
+      </marker>
+    </defs>
+    <path d="M40,71.7L48,100.1L56,124.9L64,146.1L72,164.2L80,179.4L88,191.9L96,202.1L104,210L112,216L120,220.3L128,223.1L136,224.5L141.3,224.8L149.3,224.4L157.3,223.1L165.3,221.1L173.3,218.5L181.3,215.6L189.3,212.3L197.3,208.8L205.3,205.3L213.3,201.8L221.3,198.4L229.3,195.2L237.3,192.3L245.3,189.7L253.3,187.4L261.3,185.6L269.3,184.2L277.3,183.2L285.3,182.7L290.7,182.6L298.7,182.9L306.7,183.6L314.7,184.7L322.7,186.1L330.7,187.9L338.7,190L346.7,192.2L354.7,194.5L362.7,196.9L370.7,199.2L378.7,201.3L386.7,203.2L394.7,204.6L402.7,205.4L408,205.6L413.3,205.4L421.3,204.3L429.3,202.2L437.3,198.7L445.3,193.8L453.3,187.3L461.3,178.8L469.3,168.3L477.3,155.4L485.3,140L493.3,121.8L501.3,100.4L509.3,75.8L517.3,47.4L520,37.2" fill="none" stroke="var(--ink)" stroke-width="2" />
+    <path d="M232,180 C210,170 185,195 160,212" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#opt-a3)" />
+    <path d="M341,177 C360,168 380,185 396,198" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#opt-a3)" />
+    <circle cx="240" cy="191.4" r="4.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="2" />
+    <circle cx="333.3" cy="188.6" r="4.5" fill="var(--paper)" stroke="var(--accent)" stroke-width="2" />
+    <circle cx="141.9" cy="224.8" r="6" fill="var(--accent)" />
+    <circle cx="408" cy="205.6" r="6" fill="var(--accent)" />
+    <circle cx="290.1" cy="182.6" r="4.5" fill="var(--ink-3)" />
+    <g font-family="var(--font-sans)" font-size="14">
+      <text x="141.9" y="253" text-anchor="middle" fill="var(--ink)">global minimum</text>
+      <text x="425" y="252" text-anchor="middle" fill="var(--ink)">local minimum</text>
+      <text x="290.1" y="150" text-anchor="middle" fill="var(--ink-2)">zero slope here too</text>
+      <text x="290.1" y="167" text-anchor="middle" fill="var(--ink-3)" font-size="13">(local maximum)</text>
+      <text x="215" y="226" text-anchor="middle" fill="var(--ink-3)" font-size="13" font-family="var(--font-mono)">start −0.3</text>
+      <text x="345" y="226" text-anchor="middle" fill="var(--ink-3)" font-size="13" font-family="var(--font-mono)">start 0.4</text>
+    </g>
+  </svg>
+</Figure>
+
+In more than one dimension there is a third kind of flat spot: the **saddle point**. Take $L(x, y) = x^2 - y^2$. At the origin both partial derivatives are zero, so the gradient is zero and plain gradient descent started exactly there would never move. But it is not a minimum: along $x$ the surface curves up, along $y$ it curves down, like a horse saddle or a mountain pass. A zero gradient only tells you the ground is flat, not that you are at the bottom.
+
+Is there any landscape where none of this can go wrong? Yes: **convex** ones. A function is convex if the straight line between any two points on its graph never dips below the graph; picture a single bowl with no bumps. For a convex function every local minimum is a global minimum, which makes optimization dependable and well understood <Ref id="boyd2004convex" />. Fitting a line with MSE is convex. Many classical robotics problems, like the quadratic programs inside some MPC controllers, are convex by design for exactly this reason. Neural network losses are not convex, and inverse kinematics usually isn't either (an arm can often reach the same point with its elbow up or elbow down). In practice, large networks still train well with gradient methods, but that is an empirical observation more than a guarantee.
+
+<Callout type="key-idea">
+  A zero gradient means "flat", not "best". It could be a local minimum, the global minimum or a saddle. Only for convex losses is every minimum guaranteed to be the global one; for neural networks you rely on good practice, not guarantees.
+</Callout>
+
+### Stochastic and mini-batch gradient descent
+
+Most training losses are an average over a dataset. If $\ell_i(\theta)$ is the loss on example $i$ and there are $N$ examples,
+
+$$
+L(\theta) = \frac{1}{N}\sum_{i=1}^{N} \ell_i(\theta),
+\qquad
+\nabla L(\theta) = \frac{1}{N}\sum_{i=1}^{N} \nabla \ell_i(\theta).
+$$
+
+(The gradient of an average is the average of the gradients, because differentiation is linear.) With a million demonstration frames, computing that exact gradient means running the network on all million frames for *one* step. That is far too slow.
+
+The fix is to estimate it. Pick a small random **mini-batch** $B$ of examples, say 256 of them, and average only their gradients:
+
+$$
+g_B(\theta) = \frac{1}{|B|}\sum_{i \in B} \nabla \ell_i(\theta),
+$$
+
+where $|B|$ is the batch size. Then step with $g_B$ instead of the true gradient. This is **stochastic gradient descent** (SGD). Strictly, "stochastic" originally meant a batch of one example, and "mini-batch" means a handful; in practice people say SGD for both. One full pass through the dataset is called an **epoch**.
+
+Why is using a noisy estimate OK? Because it is right *on average*. If each example in the batch is drawn uniformly at random from the dataset, each $\nabla \ell_i$ you draw has expected value equal to the full-dataset average, and so does their mean:
+
+$$
+\mathbb{E}\big[g_B(\theta)\big] = \nabla L(\theta).
+$$
+
+<Aside label="Unbiased">This is the expectation from Probability & Statistics. An estimator whose expectation equals the true value is called unbiased.</Aside>
+
+Any single mini-batch gradient points a bit off, but the errors point in random directions and tend to cancel over many steps, while the true downhill direction is there every time. Bigger batches give less noise: for independently drawn examples, the variance of $g_B$ shrinks in proportion to $1/|B|$. You trade a little accuracy per step for steps that are hundreds or thousands of times cheaper, which is an excellent deal. The noise is also often credited with helping the optimizer jiggle out of saddle points and sharp valleys.
+
+<Figure label="Figure 4" caption="Full-batch gradient descent (smooth line) and mini-batch SGD (jagged line) from the same start on a bowl-shaped loss. The SGD path is noisy, but it wanders towards the same minimum. The noise here is simulated for illustration." minWidth="420px">
+  <svg viewBox="0 0 520 260" role="img" aria-label="Elliptical contour lines centred in the plot. A smooth dark path curves from the upper left to the centre. A jagged teal path starts at the same point and zig-zags around the smooth path before jittering near the centre.">
+    <title>Full-batch gradient descent versus mini-batch SGD</title>
+    <g fill="none" stroke="var(--rule-strong)">
+      <ellipse cx="260" cy="130" rx="42.4" ry="21.2" /><ellipse cx="260" cy="130" rx="84.9" ry="42.4" /><ellipse cx="260" cy="130" rx="127.3" ry="63.6" /><ellipse cx="260" cy="130" rx="169.7" ry="84.9" /><ellipse cx="260" cy="130" rx="212.1" ry="106.1" /><ellipse cx="260" cy="130" rx="254.6" ry="127.3" />
+    </g>
+    <path d="M44,34 L76.4,91.6 L103.9,114.6 L127.3,123.9 L147.2,127.5 L164.2,129 L178.5,129.6 L190.8,129.8 L201.1,129.9 L210,130 L217.5,130 L223.9,130 L229.3,130 L233.9,130 L237.8,130 L241.1,130 L244,130 L246.4,130 L248.4,130 L250.2,130 L251.6,130 L252.9,130 L254,130 L254.9,130 L255.6,130 L256.3,130 L256.8,130 L257.3,130 L257.7,130 L258.1,130 L258.4,130" fill="none" stroke="var(--ink)" stroke-width="2" />
+    <path d="M44,34 L64.3,124 L67.9,121 L92.7,103 L113.5,116.5 L118.9,151 L151.1,145.1 L162.8,137.7 L186.6,129.7 L203.4,109.6 L218.5,106.8 L230.5,110.5 L244.7,124.7 L237.4,129.7 L231.9,114 L226.3,130.3 L222.2,117.2 L243.3,117.9 L235.1,103.5 L243.2,121.4 L257.5,131.3 L250.2,127.9 L247.5,120.6 L240.1,150.5 L217.9,170.1 L210.6,163.5 L229.7,120.1 L235.7,128 L256.3,133.4 L247.5,156.3 L237.4,120.2" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" />
+    <circle cx="44" cy="34" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2" />
+    <path d="M254,124 L266,136 M254,136 L266,124" stroke="var(--teal)" stroke-width="2" />
+    <g font-family="var(--font-sans)" font-size="14">
+      <text x="56" y="28" fill="var(--ink-2)">start</text>
+      <text x="330" y="40" fill="var(--ink)">full-batch GD</text>
+      <text x="330" y="60" fill="var(--accent)">mini-batch SGD</text>
+      <line x1="300" x2="322" y1="35" y2="35" stroke="var(--ink)" stroke-width="2" />
+      <line x1="300" x2="322" y1="55" y2="55" stroke="var(--accent)" stroke-width="2" />
+    </g>
+  </svg>
+</Figure>
+
+<Callout type="key-idea">
+  A mini-batch gradient is a cheap, noisy, but unbiased estimate of the true gradient: its expectation is exactly $\nabla L(\theta)$. Many cheap noisy steps beat a few exact expensive ones.
+</Callout>
+
+### Momentum
+
+Back to the zig-zag in the narrow valley. Plain gradient descent has no memory: each step uses only the slope right here, right now. A ball rolling down that valley would behave better. Its sideways bouncing would partly cancel out, while its speed along the valley floor would build up, because gravity keeps pushing it the same way.
+
+**Momentum** gives the optimizer that memory. Keep a running "velocity" $v$ (a vector the same size as $\theta$, starting at zero), and step along it instead of along the raw gradient:
+
+$$
+\begin{aligned}
+v_{k+1} &= \beta\, v_k + \nabla L(\theta_k) \\
+\theta_{k+1} &= \theta_k - \eta\, v_{k+1}
+\end{aligned}
+$$
+
+The new symbol $\beta$ (beta) is a number between 0 and 1, typically 0.9. Each step, the old velocity is kept at a fraction $\beta$ and the current gradient is added on top. With $\beta = 0$ you get plain gradient descent back.
+
+<Aside label="Conventions">Some libraries and papers scale this differently, for example with $(1 - \beta)$ in front of the gradient. The behaviour is the same up to a rescaling of $\eta$. The form here matches PyTorch's SGD with momentum.</Aside>
+
+Two cases show why this helps <Ref id="goh2017momentum" />. If the gradient keeps pointing the same way with value $g$, the velocity grows towards $g + \beta g + \beta^2 g + \dots = g / (1 - \beta)$. With $\beta = 0.9$ that is $10g$: in a long, gentle direction you effectively move ten times faster. If instead the gradient flips sign every step, as it does across a narrow valley, consecutive contributions have opposite signs and largely cancel, so the bouncing is damped. Fast where the slope is consistent, calm where it is not.
+
+Momentum is not free. A heavy ball can overshoot and swing past the minimum before settling, and $\beta$ is one more knob. But in almost every deep learning setup some form of momentum is on by default.
+
+<Callout type="key-idea">
+  Momentum keeps a decaying sum of past gradients and steps along it. Consistent directions accumulate speed (up to $1/(1-\beta)$ times faster); directions that keep flipping cancel out. It is the standard cure for zig-zagging.
+</Callout>
+
+### Adam
+
+Momentum fixes the direction. But the scale problem remains: some parameters have huge gradients, others tiny ones, and one global learning rate has to suit them all. **Adam** <Ref id="kingma2015adam" /> gives every parameter its own effective step size, by keeping track of how big that parameter's gradients usually are.
+
+Adam keeps two running averages for each parameter, both starting at zero. Let $g_t = \nabla L(\theta_{t-1})$ be the gradient at step $t$ (Adam counts steps from $t = 1$). All the operations below act on each parameter separately; $g_t^2$ means squaring each entry.
+
+$$
+\begin{aligned}
+m_t &= \beta_1\, m_{t-1} + (1 - \beta_1)\, g_t && \text{average gradient (momentum)} \\
+v_t &= \beta_2\, v_{t-1} + (1 - \beta_2)\, g_t^2 && \text{average squared gradient (size)} \\
+\hat{m}_t &= \frac{m_t}{1 - \beta_1^{\,t}}, \qquad \hat{v}_t = \frac{v_t}{1 - \beta_2^{\,t}} && \text{bias correction} \\
+\theta_t &= \theta_{t-1} - \alpha\, \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} && \text{update}
+\end{aligned}
+$$
+
+The defaults from the paper are $\alpha = 0.001$ (Adam's name for the learning rate), $\beta_1 = 0.9$, $\beta_2 = 0.999$ and $\epsilon = 10^{-8}$. In $\beta_1^{\,t}$, the $t$ is a power, not an index.
+
+Here is how to read it, line by line.
+
+- $m_t$ is momentum again, written as an **exponential moving average**: mostly the old value, plus a little of the new gradient.
+- $v_t$ is a moving average of the *squared* gradient. Its square root $\sqrt{v_t}$ is a rough measure of how large this parameter's gradients typically are, regardless of sign.
+- The update divides one by the other. A parameter whose gradients are always large gets divided by a large number; a parameter with tiny gradients gets divided by a tiny one. Every parameter ends up taking steps of roughly similar size, on the order of $\alpha$. The small $\epsilon$ only prevents division by zero.
+- **Bias correction** fixes a start-up problem. Both averages start at zero, so early on they are too small. At $t = 1$, $m_1 = (1 - \beta_1) g_1 = 0.1\, g_1$, a tenth of the actual gradient. Dividing by $1 - \beta_1^{\,1} = 0.1$ gives $\hat{m}_1 = g_1$, exactly right. As $t$ grows, $\beta_1^{\,t}$ goes to zero and the correction fades away.
+
+A sanity check you can do in your head: if the gradient is the same constant $g$ every step, then $\hat{m}_t = g$ and $\hat{v}_t = g^2$ exactly, so (ignoring $\epsilon$) each step moves the parameter by $\alpha \cdot g / |g|$, which is just $\pm\alpha$. The step size no longer depends on how big the gradient is, only on its sign. That is the "per-parameter scale" idea in its purest form.
+
+Adam is the default optimizer for training most robot-learning models, from behaviour cloning to diffusion policies to VLAs, usually in its **AdamW** variant, which handles weight decay slightly differently (more on weight decay below). A detailed comparison of these and other variants is in Ruder's overview <Ref id="ruder2016overview" />.
+
+<Callout type="key-idea">
+  Adam = momentum ($m$) divided by a running measure of gradient size ($\sqrt{v}$), with bias correction for the first few steps. Each parameter gets steps of roughly size $\alpha$, whatever the scale of its gradients.
+</Callout>
+
+### The training loop in practice
+
+Here is what a real training loop for a small policy looks like in PyTorch. Every line maps onto something above.
+
+```python
+import torch
+
+policy = Policy()  # any torch.nn.Module
+opt = torch.optim.AdamW(policy.parameters(), lr=3e-4, weight_decay=0.01)
+
+for epoch in range(num_epochs):
+    for obs, action in train_loader:              # one mini-batch at a time
+        loss = ((policy(obs) - action) ** 2).mean()  # MSE loss
+        opt.zero_grad()                           # clear old gradients
+        loss.backward()                           # compute gradient (chain rule)
+        opt.step()                                # Adam update
+```
+
+The optimizer is only half of training. These are the knobs that decide whether that loop succeeds.
+
+**Learning-rate schedules and warmup.** The best learning rate changes during training. Early on, the parameters are random and the gradients can be large and erratic; Adam's estimate $v_t$ is also based on very few samples. So many recipes start with **warmup**: increase the learning rate linearly from near zero to its target over the first few hundred or thousand steps. Later, as you approach a minimum, smaller steps let you settle into it instead of bouncing around, so the learning rate is **decayed**, for example along a cosine curve down towards zero by the end of training.
+
+**Normalize your inputs.** Suppose one input is a joint angle in radians (around $\pm 3$) and another is a position in millimetres (around $\pm 500$). The loss is then far more sensitive to the weights attached to the millimetre input than to the others: one direction of the landscape is very steep and another very gentle. That is precisely the elongated valley from the learning-rate section. Rescaling each input feature to roughly zero mean and unit variance makes the bowl rounder and gradient descent much happier. Robot-learning codebases normalize observations *and* actions for this reason.
+
+**Watch the loss curve.** Plot the training loss against steps. A healthy curve drops quickly, then flattens. A curve that shoots up or turns into `NaN` usually means the learning rate is too high. A curve that barely moves usually means it is too low, or there is a bug. Mini-batch noise makes the curve wiggly; that is normal.
+
+**Overfitting and the validation set.** A big network can drive the training loss very low by memorizing the training examples, including their noise, rather than learning the pattern. To catch this, hold out part of your data as a **validation set** that you never train on, and track its loss too. When training loss keeps falling but validation loss starts rising, the model has started to overfit. A common response is to keep the checkpoint with the lowest validation loss.
+
+<Figure label="Figure 5" caption="A typical overfitting picture (illustrative curves, not real data). Training loss keeps going down. Validation loss bottoms out and then rises: past that point the model is memorizing rather than generalizing." minWidth="420px">
+  <svg viewBox="0 0 520 260" role="img" aria-label="Two curves against training epochs. The training loss curve decreases steadily and flattens out. The validation loss curve decreases, reaches a minimum about a third of the way along, marked with a dashed line, then rises again.">
+    <title>Training and validation loss curves</title>
+    <line x1="50" x2="500" y1="220" y2="220" stroke="var(--rule-strong)" stroke-width="1.5" />
+    <line x1="50" x2="50" y1="25" y2="220" stroke="var(--rule-strong)" stroke-width="1.5" />
+    <path d="M50,45L72,83.8L94,113.2L116,135.5L138,152.3L160,165.1L182,174.8L204,182.1L226,187.7L248,191.9L270,195.1L292,197.5L314,199.3L336,200.7L358,201.7L380,202.5L402,203.1L424,203.6L446,203.9L468,204.2L490,204.4" fill="none" stroke="var(--ink)" stroke-width="2" />
+    <path d="M50,40L72,82.2L94,111.8L116,132.1L138,145.7L160,154.2L182,158.9L204,160.8L217.2,160.8L230.4,160.1L248,158.2L270,154.6L292,149.9L314,144.1L336,137.3L358,129.8L380,121.5L402,112.5L424,102.8L446,92.4L468,81.4L490,69.8" fill="none" stroke="var(--accent)" stroke-width="2.25" />
+    <line x1="210.6" x2="210.6" y1="30" y2="220" stroke="var(--ink-3)" stroke-dasharray="4 4" />
+    <circle cx="210.6" cy="160.9" r="5" fill="var(--accent)" />
+    <g font-family="var(--font-sans)" font-size="14">
+      <text x="495" y="198" text-anchor="end" fill="var(--ink)">training loss</text>
+      <text x="485" y="60" text-anchor="end" fill="var(--accent)">validation loss</text>
+      <text x="218" y="45" fill="var(--ink-2)">best checkpoint</text>
+      <text x="275" y="244" text-anchor="middle" fill="var(--ink-3)" font-size="13">epochs</text>
+      <text x="40" y="122" text-anchor="middle" fill="var(--ink-3)" font-size="13" transform="rotate(-90 40 122)">loss</text>
+    </g>
+  </svg>
+</Figure>
+
+**Weight decay.** One way to discourage memorizing is to prefer small weights. Add a penalty to the loss,
+
+$$
+L_{\text{total}}(\theta) = L(\theta) + \frac{\lambda}{2}\lVert\theta\rVert^2,
+$$
+
+where $\lambda$ (lambda) is a small number like $10^{-2}$ or $10^{-4}$ and $\lVert\theta\rVert^2$ is the sum of all squared parameters. Its gradient is $\lambda\theta$, so a plain gradient descent step becomes $\theta \leftarrow \theta - \eta\nabla L(\theta) - \eta\lambda\theta = (1 - \eta\lambda)\,\theta - \eta\nabla L(\theta)$: every step, each weight is first shrunk ("decayed") by a factor $(1 - \eta\lambda)$, then nudged downhill. This is a form of **regularization**: a thumb on the scale towards simpler models. For Adam, adding the penalty to the loss and shrinking the weights directly are *not* equivalent (Adam's per-parameter scaling would also rescale the penalty), which is why AdamW applies the decay directly to the weights, separately from the Adam step.
+
+<Callout type="key-idea">
+  The optimizer is half the story. Warm up then decay the learning rate, normalize inputs and outputs, watch both training and validation loss, and use weight decay to lean towards simpler solutions.
+</Callout>
+
+## Interactive
+
+Time to drive. The figure below runs gradient descent, with optional momentum, on a two-parameter loss drawn as a contour map (each line is a set of points with equal loss). The hollow circle is the start point; click or tap anywhere to move it, or focus the plot and use the arrow keys. Then press **Step** to take one step at a time, or **Run**.
+
+<InteractiveSlot title="Gradient descent on a loss landscape" caption="Gradient descent with momentum on three two-parameter losses. Click or tap the plot to choose a start point; adjust the learning rate η and momentum β. With β = 0 this is plain gradient descent." height={560}>
+  <GradientDescent client:visible />
+</InteractiveSlot>
+
+Things to try, in order:
+
+1. **Zig-zag.** On the *elongated bowl*, $L = \tfrac{1}{2}(x^2 + 10y^2)$, the curvature is 1 along $x$ and 10 along $y$. At the default $\eta = 0.18$, the factor along $y$ is $1 - 0.18 \times 10 = -0.8$ (bouncing across the valley) and along $x$ it is $1 - 0.18 = 0.82$ (a slow crawl). Press Run and watch it zig-zag; it converges in about 80 steps.
+2. **Divergence.** The sharp direction has curvature 10, so the limit is $\eta < 2/10 = 0.2$. Push the learning rate just above 0.2 and run again. The path bounces wider and wider until it flies off the map.
+3. **Momentum to the rescue.** Drop the learning rate to $\eta = 0.05$. The zig-zag disappears, but the crawl along $x$ takes almost 300 steps. Now raise momentum to $\beta = 0.8$: the path swings a little, like a ball, but arrives in about half as many steps.
+4. **Which valley?** Switch to *two valleys*. From the default start, plain gradient descent at $\eta = 0.05$ settles in the shallower **local** minimum on the right. Set $\beta = 0.8$ and run again from the same start: the accumulated velocity carries it over the hump into the deeper **global** minimum. Momentum can help here, but it is luck as much as skill; try other start points.
+5. **A curved valley.** The third landscape is a version of the Rosenbrock function, a classic stress test: a long, curved, nearly flat valley. Plain gradient descent at $\eta = 0.005$ finds the valley floor quickly and then crawls along it for thousands of steps. With $\beta = 0.9$ it gets to the minimum at $(1, 1)$ in a few hundred.
+
+## Going deeper
+
+### Second-order methods: Newton's method
+
+Gradient descent uses only the slope. If you also know the curvature, you can do better. Back on the worked example $L(w) = (w - 3)^2$: the slope is $L'(w) = 2(w - 3)$ and the curvature is $L''(w) = 2$. **Newton's method** steps by
+
+$$
+w_{k+1} = w_k - \frac{L'(w_k)}{L''(w_k)}.
+$$
+
+From $w_0 = 0$: $w_1 = 0 - (-6)/2 = 3$. The exact answer in one step. That is no accident. Newton's method fits a parabola to the loss at the current point and jumps to that parabola's bottom; on a loss that *is* a parabola, the fit is perfect. Dividing by the curvature also solves the learning-rate problem automatically: steep directions get small steps and gentle directions get big ones. In many dimensions, the division becomes multiplication by the inverse Hessian, $\theta_{k+1} = \theta_k - H^{-1}\nabla L(\theta_k)$.
+
+So why doesn't everyone use it? For a network with $n$ parameters, the Hessian is an $n \times n$ matrix. With $n = 10^6$ that is $10^{12}$ entries, about 4 terabytes in 32-bit floats, before you even try to invert it. Newton's method also heads for *any* point where the gradient is zero, including saddle points and maxima, unless it is modified. Quasi-Newton methods like L-BFGS build a cheap approximation of the curvature and are excellent for small and medium problems (classic IK solvers and calibration routines often use Gauss-Newton or Levenberg-Marquardt, close cousins), but for large networks trained on noisy mini-batches, Adam-style first-order methods remain the practical choice <Ref id="goodfellow2016deep" />.
+
+### Constrained optimization
+
+Real robots have rules. Joints have limits. Torques have maximums. The gripper must not pass through the table. Now the problem is: minimize $L(\theta)$ **subject to** some constraints.
+
+The simplest case is a box constraint like a joint limit, $q_{\min} \le q \le q_{\max}$. A practical fix is **projected gradient descent**: take a normal gradient step, then clamp any joint that went past its limit back to the limit. Clamping is the projection onto the allowed box.
+
+For an equality constraint $c(\theta) = 0$ (say, "the end effector stays on this plane"), the classic tool is **Lagrange multipliers**. The intuition: walk along the constraint surface, and stop when you can no longer reduce the loss without leaving it. That happens where the loss's gradient points straight out of the surface, which is where it lines up with the constraint's gradient:
+
+$$
+\nabla L(\theta^\star) = \lambda\, \nabla c(\theta^\star)
+$$
+
+for some number $\lambda$, the Lagrange multiplier. (Same Greek letter as weight decay, different job: it measures how sensitive the best achievable loss is to the constraint, so a large multiplier means the constraint is costing you a lot.) Inequality constraints extend this into the KKT conditions, the backbone of constrained optimization theory <Ref id="boyd2004convex" />.
+
+This is the doorway to **trajectory optimization** and **model predictive control (MPC)**: at every control step, solve a small constrained optimization problem over the next second or so of motion (minimize tracking error plus effort plus a smoothness term like the one in the Core idea, subject to the robot's dynamics and limits), execute the first action, and re-solve. Many legged robots and manipulators run exactly this loop, often many times per second.
+
+### Gradient-free methods
+
+Sometimes you have no gradient at all. The loss might come from a physics simulator you can't differentiate, from a real robot rollout, or from a function with hard jumps (did the grasp succeed: yes or no). You can still optimize by sampling.
+
+The **cross-entropy method (CEM)** is the workhorse in robotics planning:
+
+1. Keep a Gaussian distribution over candidate solutions, say action sequences for the next few steps.
+2. Sample many candidates from it, for example 500.
+3. Evaluate the cost of each (often by rolling it out in a model or simulator).
+4. Keep the best 10% (the "elites").
+5. Refit the Gaussian's mean and variance to the elites, and repeat.
+
+Over a few iterations the distribution shrinks around good solutions. CEM needs only the ability to *evaluate* costs, is trivially parallel on a GPU and copes with ugly, non-smooth costs. Model-based reinforcement learning methods often pair a learned dynamics model with a CEM-style planner. The price is that sampling scales poorly to very many dimensions: fine for a 20-dimensional action sequence, hopeless for 50 million network weights. That is why networks are trained with gradients, while sampling-based planners like CEM often choose what the robot does next.

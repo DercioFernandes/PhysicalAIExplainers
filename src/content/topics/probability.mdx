@@ -1,0 +1,670 @@
+---
+title: Probability & Statistics
+subtitle: How robots reason about noisy sensors, uncertain states and messy demonstrations, from one coin flip to the loss functions that train policies.
+status: draft
+difficulty: beginner
+readingTime: 22
+tags: [math, foundations, uncertainty, estimation]
+prerequisites: []
+track: math
+order: 3
+references:
+  - id: deisenroth2020mml
+    authors: Deisenroth, M. P., Faisal, A. A. and Ong, C. S.
+    title: Mathematics for Machine Learning
+    venue: Cambridge University Press
+    year: 2020
+    url: https://mml-book.github.io/
+    note: Chapter 6, Probability and Distributions. Free PDF on the book site.
+  - id: thrun2005probabilistic
+    authors: Thrun, S., Burgard, W. and Fox, D.
+    title: Probabilistic Robotics
+    venue: MIT Press
+    year: 2005
+    note: Chapter 2 builds the Bayes filter from the same door-sensing idea used here.
+  - id: bishop2006prml
+    authors: Bishop, C. M.
+    title: Pattern Recognition and Machine Learning
+    venue: Springer
+    year: 2006
+    url: https://www.microsoft.com/en-us/research/people/cmbishop/prml-book/
+    note: Chapters 1 and 2 for probability and the Gaussian, chapter 9 for mixtures and EM. Free PDF.
+  - id: blitzstein2019intro
+    authors: Blitzstein, J. K. and Hwang, J.
+    title: Introduction to Probability (2nd edition)
+    venue: CRC Press
+    year: 2019
+    url: https://projects.iq.harvard.edu/stat110
+    note: The Harvard Stat 110 course and book. The gentlest rigorous introduction there is.
+  - id: chi2023diffusion
+    authors: Chi, C., Feng, S., Du, Y., Xu, Z., Cousineau, E., Burchfiel, B. and Song, S.
+    title: 'Diffusion Policy: Visuomotor Policy Learning via Action Diffusion'
+    venue: Robotics, Science and Systems (RSS)
+    year: 2023
+    url: https://arxiv.org/abs/2303.04137
+---
+
+import SamplingExplorer from '../../components/islands/math/SamplingExplorer.tsx';
+
+## Intro
+
+Point a laser range sensor at a wall and ask how far away it is. It says 2.02 m. Ask again: 1.98 m. Again: 2.01 m. The wall has not moved. The robot has not moved. The numbers still disagree.
+
+Nothing is broken. Every real sensor has noise, and a robot that pretends otherwise will crash into things with great confidence. What the robot needs is not a perfect sensor (there is no such thing) but a way to say *"the wall is probably about 2 m away, give or take a couple of centimetres"*, and then act sensibly on that.
+
+That is what probability is: a precise language for being unsure. Statistics is the other direction: given data, work out what is probably true about the world that produced it.
+
+Uncertainty shows up in three places in robotics, and you will meet all three in this series:
+
+- **Noisy sensors.** Cameras, lidars, encoders and force sensors all return a measurement plus some error.
+- **Uncertain state.** The robot never knows exactly where it is, where the object is, or how heavy the box is. It keeps a *belief*: a spread of possibilities with weights.
+- **Varied behaviour.** Humans demonstrating a task never do it the same way twice, and good robot policies are often deliberately random. Learning from demonstrations means learning a *distribution* of actions, not a single answer.
+
+By the end of this page you will be able to read the probability in a robot-learning paper without flinching: densities, Bayes' rule, Gaussians and covariance, sampling, likelihood, cross-entropy and KL divergence. And you will see why simply averaging what the demonstrator did can drive a robot straight into a wall, which is the reason diffusion policies exist.
+
+No calculus is needed. Where an integral appears, read it as "add up lots of thin slices", and that is exactly right.
+
+## Core idea
+
+### Random variables: numbers that have not been decided yet
+
+A **random variable** is a quantity whose value you do not know in advance. The next range reading. The number of grasp attempts before success. The x-coordinate of the robot.
+
+By convention a capital letter names the variable and a lowercase letter names one value it might take. So $X$ is "the next range reading" and $x = 2.01$ is one particular outcome. When you see $X = x$, read it as "the reading turns out to be $x$".
+
+There are two flavours:
+
+- **Discrete** random variables take values from a list you can count: which of four grasp poses the planner picks, whether a door is there or not, how many objects are on the table.
+- **Continuous** random variables take any value in a range: a distance in metres, a joint angle, a motor torque.
+
+The difference sounds small. It changes how probability works, so it is worth getting right.
+
+### Mass and density
+
+For a discrete variable you can attach a probability to each value directly. Say a grasp planner picks one of four candidate poses A, B, C, D with probabilities 0.1, 0.4, 0.3 and 0.2. We write
+
+$$
+P(X = \text{B}) = 0.4
+$$
+
+and the list of all these numbers is called the **probability mass function**, or PMF. Two rules always hold: every probability is between 0 and 1, and they add up to exactly 1, because the planner must pick *something*. Here $0.1 + 0.4 + 0.3 + 0.2 = 1$. The symbol $\sum$ ("sum") is shorthand for that adding up:
+
+$$
+\sum_{x} P(X = x) = 1
+$$
+
+which reads "add $P(X = x)$ over every possible value $x$, and you get 1".
+
+Now try the same thing for the range reading. What is the probability that the reading is *exactly* 2.000000... metres, with infinitely many zeros? There are infinitely many possible readings packed into even a tiny interval, so any single exact value gets probability zero. Asking about exact points is the wrong question for continuous variables.
+
+The right question is about intervals: what is the probability the reading lands between 1.98 m and 2.02 m? To answer it we use a **probability density function** $p(x)$, a curve whose *area* over an interval is the probability of landing in that interval.
+
+<Aside label="Notation">Capital $P$ is a probability, a plain number between 0 and 1. Lowercase $p(x)$ is a density. Many papers write $p$ for both and let context decide; this page keeps them apart.</Aside>
+
+The area under a curve between $a$ and $b$ is written with an integral sign, which is just a stretched-out S for "sum":
+
+$$
+P(a \le X \le b) = \int_a^b p(x)\, dx
+$$
+
+Picture slicing the region under the curve into very thin vertical strips of width $dx$. Each strip is roughly a rectangle of height $p(x)$ and width $dx$, so its area is $p(x)\,dx$. The integral adds up all the strips from $a$ to $b$. That is all it means. And because the variable must land *somewhere*, the total area under any density is 1.
+
+<Figure width="wide" label="Figure 1" caption="Left: a probability mass function. Each bar is a probability, and the bars sum to 1. Right: a probability density for a range reading with mean 2.00 m and spread 0.02 m. The curve peaks near 20 per metre, far above 1. Only areas are probabilities: the shaded area between 1.98 and 2.02 m is about 0.68." minWidth="580px">
+  <svg viewBox="0 0 640 250" role="img" aria-label="Left panel: four bars for grasp poses A to D with heights 0.1, 0.4, 0.3 and 0.2. Right panel: a bell-shaped density curve for a range reading centred on 2.00 metres, peaking at about 20 per metre, with the area between 1.98 and 2.02 metres shaded and labelled 0.68.">
+    <title>Probability mass versus probability density</title>
+    <g font-family="var(--font-sans)" font-size="14" text-anchor="middle">
+      <line x1="50" x2="290" y1="200" y2="200" stroke="var(--rule-strong)" />
+      <g fill="var(--accent)" opacity="0.85">
+        <rect x="70" y="170" width="40" height="30" />
+        <rect x="125" y="80" width="40" height="120" />
+        <rect x="180" y="110" width="40" height="90" />
+        <rect x="235" y="140" width="40" height="60" />
+      </g>
+      <g fill="var(--ink)" font-family="var(--font-mono)" font-size="13">
+        <text x="90" y="162">0.1</text>
+        <text x="145" y="72">0.4</text>
+        <text x="200" y="102">0.3</text>
+        <text x="255" y="132">0.2</text>
+      </g>
+      <g fill="var(--ink-3)">
+        <text x="90" y="220">A</text>
+        <text x="145" y="220">B</text>
+        <text x="200" y="220">C</text>
+        <text x="255" y="220">D</text>
+      </g>
+      <text x="170" y="244" fill="var(--ink-3)" font-size="13">grasp pose x</text>
+      <text x="170" y="30" fill="var(--ink)" font-weight="600">Mass: P(X = x)</text>
+      <path d="M437.5,200 L437.5,109.0 L439.1,104.5 L440.8,100.0 L442.4,95.5 L444.0,91.1 L445.6,86.8 L447.3,82.6 L448.9,78.6 L450.5,74.7 L452.1,71.1 L453.8,67.6 L455.4,64.4 L457.0,61.5 L458.6,58.9 L460.3,56.6 L461.9,54.6 L463.5,53.0 L465.1,51.7 L466.8,50.7 L468.4,50.2 L470.0,50.0 L471.6,50.2 L473.2,50.7 L474.9,51.7 L476.5,53.0 L478.1,54.6 L479.8,56.6 L481.4,58.9 L483.0,61.5 L484.6,64.4 L486.2,67.6 L487.9,71.1 L489.5,74.7 L491.1,78.6 L492.8,82.6 L494.4,86.8 L496.0,91.1 L497.6,95.5 L499.2,100.0 L500.9,104.5 L502.5,109.0 L502.5,200 Z" fill="var(--accent)" opacity="0.3" />
+      <path d="M340.0,199.9 L342.2,199.9 L344.3,199.9 L346.5,199.9 L348.7,199.9 L350.8,199.8 L353.0,199.8 L355.2,199.7 L357.3,199.6 L359.5,199.5 L361.7,199.4 L363.8,199.3 L366.0,199.1 L368.2,198.9 L370.3,198.6 L372.5,198.3 L374.7,198.0 L376.8,197.5 L379.0,197.0 L381.2,196.4 L383.3,195.7 L385.5,194.9 L387.7,193.9 L389.8,192.8 L392.0,191.6 L394.2,190.1 L396.3,188.5 L398.5,186.7 L400.7,184.6 L402.8,182.3 L405.0,179.7 L407.2,176.9 L409.3,173.7 L411.5,170.3 L413.7,166.6 L415.8,162.6 L418.0,158.3 L420.2,153.7 L422.3,148.8 L424.5,143.7 L426.7,138.3 L428.8,132.8 L431.0,127.0 L433.2,121.1 L435.3,115.1 L437.5,109.0 L439.7,103.0 L441.8,97.0 L444.0,91.1 L446.2,85.4 L448.3,79.9 L450.5,74.7 L452.7,69.9 L454.8,65.5 L457.0,61.5 L459.2,58.1 L461.3,55.2 L463.5,53.0 L465.7,51.3 L467.8,50.3 L470.0,50.0 L472.2,50.3 L474.3,51.3 L476.5,53.0 L478.7,55.2 L480.8,58.1 L483.0,61.5 L485.2,65.5 L487.3,69.9 L489.5,74.7 L491.7,79.9 L493.8,85.4 L496.0,91.1 L498.2,97.0 L500.3,103.0 L502.5,109.0 L504.7,115.1 L506.8,121.1 L509.0,127.0 L511.2,132.8 L513.3,138.3 L515.5,143.7 L517.7,148.8 L519.8,153.7 L522.0,158.3 L524.2,162.6 L526.3,166.6 L528.5,170.3 L530.7,173.7 L532.8,176.9 L535.0,179.7 L537.2,182.3 L539.3,184.6 L541.5,186.7 L543.7,188.5 L545.8,190.1 L548.0,191.6 L550.2,192.8 L552.3,193.9 L554.5,194.9 L556.7,195.7 L558.8,196.4 L561.0,197.0 L563.2,197.5 L565.3,198.0 L567.5,198.3 L569.7,198.6 L571.8,198.9 L574.0,199.1 L576.2,199.3 L578.3,199.4 L580.5,199.5 L582.7,199.6 L584.8,199.7 L587.0,199.8 L589.2,199.8 L591.3,199.9 L593.5,199.9 L595.7,199.9 L597.8,199.9 L600.0,199.9" fill="none" stroke="var(--teal)" stroke-width="2.25" />
+      <line x1="340" x2="600" y1="200" y2="200" stroke="var(--rule-strong)" />
+      <line x1="340" x2="340" y1="40" y2="200" stroke="var(--rule-strong)" />
+      <g stroke="var(--rule)" stroke-dasharray="3 4">
+        <line x1="340" x2="600" y1="49.6" y2="49.6" />
+        <line x1="340" x2="600" y1="124.8" y2="124.8" />
+      </g>
+      <g fill="var(--ink-3)" font-family="var(--font-mono)" font-size="12" text-anchor="end">
+        <text x="334" y="54">20</text>
+        <text x="334" y="129">10</text>
+      </g>
+      <g fill="var(--ink-3)" font-family="var(--font-mono)" font-size="12">
+        <text x="405" y="218">1.96</text>
+        <text x="470" y="218">2.00</text>
+        <text x="535" y="218">2.04</text>
+      </g>
+      <text x="470" y="244" fill="var(--ink-3)" font-size="13">range reading x (m)</text>
+      <text x="470" y="30" fill="var(--ink)" font-weight="600">Density: p(x), per metre</text>
+      <text x="470" y="170" fill="var(--ink)" font-size="13">area ≈ 0.68</text>
+    </g>
+  </svg>
+</Figure>
+
+A density is *not* a probability. A concrete example makes this click. Suppose a part lands uniformly at random somewhere along a 0.5 m conveyor segment. The density is flat, and since the total area must be 1 over a width of 0.5 m, its height is $1 / 0.5 = 2$ per metre. A density of 2! That is fine, because the probability of the part landing in, say, a 0.1 m window is the area $2 \times 0.1 = 0.2$. Densities carry units of "probability per metre" (or per radian, per newton...), and they can be as large as they like as long as the total area is 1.
+
+<Callout type="warning" title="Density is not probability">
+  For a continuous variable, $p(x)$ can be bigger than 1, and the probability of any single exact value is zero. Probabilities come from *areas* under the density. If you ever compute a "probability" of 19.9, you have read a density as a probability.
+</Callout>
+
+### Joint, marginal and conditional
+
+Robots rarely reason about one variable at a time. Let us set up a small world that the next few sections will reuse.
+
+A robot rolls down a corridor. At each stop it is either in front of a door or in front of a wall. It has a cheap door detector that sometimes beeps. Call the two random variables $D$ (door: yes or no) and $Z$ (detector: beep or silent). From experience:
+
+- 30% of the stops along this corridor are in front of a door.
+- When there *is* a door, the detector beeps 90% of the time.
+- When there is *no* door, the detector still beeps 20% of the time (shiny posters fool it).
+
+The **joint probability** $P(D, Z)$ gives the probability of each *combination*. Of all stops, 30% are doors, and 90% of those beep, so $P(\text{door}, \text{beep}) = 0.3 \times 0.9 = 0.27$. Filling in all four cells:
+
+| | beep | silent | total |
+| --- | --- | --- | --- |
+| **door** | 0.27 | 0.03 | 0.30 |
+| **no door** | 0.14 | 0.56 | 0.70 |
+| **total** | 0.41 | 0.59 | 1.00 |
+
+The four inner cells add up to 1, as they must. The row and column totals are the **marginal probabilities**: the probability of one variable on its own, found by adding up over the other. The detector beeps at $0.27 + 0.14 = 0.41$ of all stops. The name comes from writing those totals in the margins of the table.
+
+The **conditional probability** $P(A \mid B)$, read "the probability of $A$ given $B$", answers: if I already know $B$ happened, how likely is $A$? You zoom into the part of the table where $B$ is true and renormalize so it adds to 1. Given a beep, we look only at the beep column (total 0.41) and ask what fraction of it is doors:
+
+$$
+P(\text{door} \mid \text{beep}) = \frac{P(\text{door}, \text{beep})}{P(\text{beep})} = \frac{0.27}{0.41} \approx 0.66
+$$
+
+That definition, rearranged, is the **product rule**, and it works in either order:
+
+$$
+P(A, B) = P(A \mid B)\, P(B) = P(B \mid A)\, P(A)
+$$
+
+### Bayes' rule
+
+Look closely at what we know versus what we want. The detector's spec sheet tells us $P(\text{beep} \mid \text{door}) = 0.9$: how the *sensor* behaves given the *world*. But the robot wants the reverse, $P(\text{door} \mid \text{beep})$: what the *world* is like given the *sensor*. Bayes' rule flips the conditional. Take the two halves of the product rule, set them equal and divide by $P(B)$:
+
+$$
+P(A \mid B) = \frac{P(B \mid A)\, P(A)}{P(B)}
+$$
+
+In the robot's language, with $x$ for the state of the world and $z$ for the measurement:
+
+$$
+\underbrace{P(x \mid z)}_{\text{posterior}} = \frac{\overbrace{P(z \mid x)}^{\text{likelihood}} \; \overbrace{P(x)}^{\text{prior}}}{\underbrace{P(z)}_{\text{evidence}}}
+$$
+
+- The **prior** $P(x)$ is what you believed before the measurement: 30% door.
+- The **likelihood** $P(z \mid x)$ is how probable this measurement would be in each possible world: 0.9 if door, 0.2 if not.
+- The **evidence** $P(z)$ is the overall probability of the measurement, summed over all worlds. It is the marginal we computed: $0.9 \times 0.3 + 0.2 \times 0.7 = 0.27 + 0.14 = 0.41$.
+- The **posterior** $P(x \mid z)$ is your updated belief.
+
+So after one beep: $P(\text{door} \mid \text{beep}) = 0.27 / 0.41 \approx 0.66$. The beep raised the belief from 30% to about 66%. Not to 90%, even though the detector is "90% accurate", because doors were not that common to begin with and the detector false-alarms on walls.
+
+<Figure label="Figure 2" caption="Bayes' rule as counting. Imagine 100 stops. 30 are doors (circles) and 70 are walls (squares). Filled dots are stops where the detector beeps: 27 of the doors and 14 of the walls. Given a beep, you are at one of the 41 filled dots, and 27 of them are doors: 27/41 ≈ 0.66." minWidth="460px">
+  <svg viewBox="0 0 600 356" role="img" aria-label="A 10 by 10 grid of dots. The first 30 are doors, drawn as circles, of which 27 are filled to show a beep. The remaining 70 are walls, drawn as squares, and 14 of them are filled. Legend on the right explains the counts.">
+    <title>Bayes' rule with 100 corridor stops</title>
+    <g stroke-width="2">
+      <circle cx="34" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="66" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="98" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="130" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="162" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="194" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="226" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="258" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="290" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="322" cy="34" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="34" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="66" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="98" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="130" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="162" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="194" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="226" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="258" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="290" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="322" cy="66" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="34" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="66" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="98" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="130" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="162" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="194" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="226" cy="98" r="10" fill="var(--accent)" stroke="var(--accent)" />
+ <circle cx="258" cy="98" r="10" fill="none" stroke="var(--accent)" />
+ <circle cx="290" cy="98" r="10" fill="none" stroke="var(--accent)" />
+ <circle cx="322" cy="98" r="10" fill="none" stroke="var(--accent)" />
+ <rect x="25" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="57" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="89" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="121" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="153" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="185" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="217" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="249" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="281" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="313" y="121" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="25" y="153" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="57" y="153" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="89" y="153" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="121" y="153" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" />
+ <rect x="153" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="185" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="217" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="249" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="281" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="313" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="25" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="57" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="89" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="121" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="153" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="185" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="217" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="249" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="281" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="313" y="185" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="25" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="57" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="89" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="121" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="153" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="185" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="217" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="249" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="281" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="313" y="217" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="25" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="57" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="89" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="121" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="153" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="185" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="217" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="249" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="281" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="313" y="249" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="25" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="57" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="89" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="121" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="153" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="185" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="217" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="249" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="281" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="313" y="281" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="25" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="57" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="89" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="121" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="153" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="185" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="217" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="249" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="281" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+ <rect x="313" y="313" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" />
+    </g>
+    <g font-family="var(--font-sans)" font-size="14" fill="var(--ink)">
+      <circle cx="380" cy="60" r="9" fill="var(--accent)" stroke="var(--accent)" stroke-width="2" />
+      <text x="398" y="65">door, beeps: 27</text>
+      <circle cx="380" cy="94" r="9" fill="none" stroke="var(--accent)" stroke-width="2" />
+      <text x="398" y="99">door, silent: 3</text>
+      <rect x="371" y="119" width="18" height="18" rx="2" fill="var(--ink-3)" stroke="var(--ink-3)" stroke-width="2" />
+      <text x="398" y="133">wall, beeps: 14</text>
+      <rect x="371" y="153" width="18" height="18" rx="2" fill="none" stroke="var(--ink-3)" stroke-opacity="0.55" stroke-width="2" />
+      <text x="398" y="167">wall, silent: 56</text>
+      <line x1="370" x2="590" y1="196" y2="196" stroke="var(--rule-strong)" />
+      <text x="370" y="226">beeps in total: 27 + 14 = 41</text>
+      <text x="370" y="254" fill="var(--accent)" font-weight="600">P(door | beep) = 27/41 ≈ 0.66</text>
+    </g>
+  </svg>
+</Figure>
+
+Now the robot stays put and takes a second reading, which also beeps. Yesterday's posterior becomes today's prior: $P(\text{door}) = 27/41$. Assuming the two readings are independent once you know whether there is a door (more on that assumption in the next section):
+
+$$
+P(\text{door} \mid \text{beep}, \text{beep}) = \frac{0.9 \times \tfrac{27}{41}}{0.9 \times \tfrac{27}{41} + 0.2 \times \tfrac{14}{41}} = \frac{0.9 \times 27}{0.9 \times 27 + 0.2 \times 14} = \frac{24.3}{24.3 + 2.8} = \frac{24.3}{27.1} \approx 0.90
+$$
+
+Two beeps and the robot is about 90% sure. This loop (predict, measure, apply Bayes, repeat) is the **Bayes filter**, and it is the core of robot localization. The Kalman filter is the same loop when every belief is a Gaussian and the motion and sensor models are linear; the particle filter is the same loop with beliefs represented by samples <Ref id="thrun2005probabilistic" />.
+
+<Callout type="key-idea" title="Bayes' rule">
+  Posterior is proportional to likelihood times prior. Sensors tell you $P(z \mid x)$; Bayes' rule turns that into what you actually want, $P(x \mid z)$. Rare things stay fairly unlikely after one noisy hint, and repeated evidence compounds.
+</Callout>
+
+### Independence
+
+Two variables are **independent** if knowing one tells you nothing about the other:
+
+$$
+P(A \mid B) = P(A) \quad\Longleftrightarrow\quad P(A, B) = P(A)\, P(B)
+$$
+
+Check the corridor: $P(\text{door})\,P(\text{beep}) = 0.30 \times 0.41 = 0.123$, but $P(\text{door}, \text{beep}) = 0.27$. Not equal, so door and beep are dependent. Good: a detector independent of doors would be useless.
+
+The two-beep calculation used a subtler idea, **conditional independence**: *given* that there is a door, the second reading does not depend on the first. The readings are not independent on their own (a first beep makes a second beep more likely, because it makes "door" more likely), but they are independent once the true state is known. Almost every robot estimator leans on assumptions like this. When they fail, for example a reflective poster that fools the detector *every* time, the filter becomes overconfident.
+
+### Expectation and variance
+
+A distribution is a whole curve. Often you want two numbers that summarize it: where is it centred, and how spread out is it?
+
+Take a coarse range sensor that returns 1.9 m with probability 0.25, 2.0 m with probability 0.5, and 2.1 m with probability 0.25. The **expected value** (or mean) is the probability-weighted average of the outcomes:
+
+$$
+\mathbb{E}[X] = \sum_x x\, P(X = x) = 1.9(0.25) + 2.0(0.5) + 2.1(0.25) = 2.0 \text{ m}
+$$
+
+The Greek letter $\mu$ ("mu") is the usual name for the mean. The **variance** measures spread: the expected squared distance from the mean.
+
+$$
+\operatorname{Var}[X] = \mathbb{E}\big[(X - \mu)^2\big] = 0.25(-0.1)^2 + 0.5(0)^2 + 0.25(0.1)^2 = 0.005 \text{ m}^2
+$$
+
+Squared metres are awkward to think about, so we take the square root to get the **standard deviation** $\sigma$ ("sigma"), back in metres: $\sigma = \sqrt{0.005} \approx 0.071$ m, about 7 cm. Variance is written $\sigma^2$ for this reason.
+
+For continuous variables the recipe is the same with the sum replaced by an integral: $\mathbb{E}[X] = \int x\, p(x)\, dx$, the "add up value times weight over thin slices" version.
+
+<Callout type="key-idea">
+  The mean $\mu$ says where a distribution sits; the standard deviation $\sigma$ says how wide it is, in the same units as the data. Most of robotics' uncertainty bookkeeping is tracking these two numbers (or their multi-dimensional versions) as they flow through the system.
+</Callout>
+
+### The Gaussian
+
+One distribution shows up everywhere: the **Gaussian**, or normal distribution, the bell curve. We write $X \sim \mathcal{N}(\mu, \sigma^2)$, read "$X$ is distributed as a normal with mean $\mu$ and variance $\sigma^2$". Its density is
+
+$$
+p(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right)
+$$
+
+It looks scary; it is three simple pieces. $(x - \mu)^2$ is the squared distance from the centre. Dividing by $2\sigma^2$ measures that distance in units of the spread. $\exp(-\ldots)$ (that is, $e$ raised to minus that) turns "far away" into "tiny". The fraction in front only rescales the curve so the total area is 1.
+
+<Figure label="Figure 3" caption="The Gaussian. About 68% of the probability lies within one standard deviation of the mean, about 95% within two, and about 99.7% within three." minWidth="460px">
+  <svg viewBox="0 0 600 240" role="img" aria-label="A bell curve centred on mu. The region within one sigma of the mean is shaded dark, the region within two sigma is shaded lighter. A legend notes 68.3% and 95.4%.">
+    <title>The 68-95-99.7 rule for a Gaussian</title>
+    <path d="M170.0,200 L170.0,179.7 L174.3,176.9 L178.7,173.7 L183.0,170.3 L187.3,166.6 L191.7,162.6 L196.0,158.3 L200.3,153.7 L204.7,148.8 L209.0,143.7 L213.3,138.3 L217.7,132.8 L222.0,127.0 L226.3,121.1 L230.7,115.1 L235.0,109.0 L239.3,103.0 L243.7,97.0 L248.0,91.1 L252.3,85.4 L256.7,79.9 L261.0,74.7 L265.3,69.9 L269.7,65.5 L274.0,61.5 L278.3,58.1 L282.7,55.2 L287.0,53.0 L291.3,51.3 L295.7,50.3 L300.0,50.0 L304.3,50.3 L308.7,51.3 L313.0,53.0 L317.3,55.2 L321.7,58.1 L326.0,61.5 L330.3,65.5 L334.7,69.9 L339.0,74.7 L343.3,79.9 L347.7,85.4 L352.0,91.1 L356.3,97.0 L360.7,103.0 L365.0,109.0 L369.3,115.1 L373.7,121.1 L378.0,127.0 L382.3,132.8 L386.7,138.3 L391.0,143.7 L395.3,148.8 L399.7,153.7 L404.0,158.3 L408.3,162.6 L412.7,166.6 L417.0,170.3 L421.3,173.7 L425.7,176.9 L430.0,179.7 L430.0,200 Z" fill="var(--accent)" opacity="0.18" />
+    <path d="M235.0,200 L235.0,109.0 L237.2,106.0 L239.3,103.0 L241.5,100.0 L243.7,97.0 L245.8,94.0 L248.0,91.1 L250.2,88.2 L252.3,85.4 L254.5,82.6 L256.7,79.9 L258.8,77.3 L261.0,74.7 L263.2,72.2 L265.3,69.9 L267.5,67.6 L269.7,65.5 L271.8,63.4 L274.0,61.5 L276.2,59.8 L278.3,58.1 L280.5,56.6 L282.7,55.2 L284.8,54.0 L287.0,53.0 L289.2,52.1 L291.3,51.3 L293.5,50.7 L295.7,50.3 L297.8,50.1 L300.0,50.0 L302.2,50.1 L304.3,50.3 L306.5,50.7 L308.7,51.3 L310.8,52.1 L313.0,53.0 L315.2,54.0 L317.3,55.2 L319.5,56.6 L321.7,58.1 L323.8,59.8 L326.0,61.5 L328.2,63.4 L330.3,65.5 L332.5,67.6 L334.7,69.9 L336.8,72.2 L339.0,74.7 L341.2,77.3 L343.3,79.9 L345.5,82.6 L347.7,85.4 L349.8,88.2 L352.0,91.1 L354.2,94.0 L356.3,97.0 L358.5,100.0 L360.7,103.0 L362.8,106.0 L365.0,109.0 L365.0,200 Z" fill="var(--accent)" opacity="0.4" />
+    <path d="M40.0,199.9 L43.2,199.9 L46.5,199.9 L49.8,199.9 L53.0,199.9 L56.2,199.9 L59.5,199.8 L62.8,199.8 L66.0,199.8 L69.2,199.7 L72.5,199.7 L75.8,199.6 L79.0,199.5 L82.2,199.5 L85.5,199.4 L88.8,199.2 L92.0,199.1 L95.2,198.9 L98.5,198.8 L101.8,198.6 L105.0,198.3 L108.2,198.1 L111.5,197.8 L114.8,197.4 L118.0,197.0 L121.2,196.6 L124.5,196.1 L127.8,195.5 L131.0,194.9 L134.2,194.2 L137.5,193.4 L140.8,192.5 L144.0,191.6 L147.2,190.5 L150.5,189.3 L153.8,188.1 L157.0,186.7 L160.2,185.1 L163.5,183.5 L166.8,181.7 L170.0,179.7 L173.2,177.6 L176.5,175.3 L179.8,172.9 L183.0,170.3 L186.2,167.6 L189.5,164.6 L192.8,161.5 L196.0,158.3 L199.2,154.9 L202.5,151.3 L205.8,147.6 L209.0,143.7 L212.2,139.7 L215.5,135.6 L218.8,131.3 L222.0,127.0 L225.2,122.6 L228.5,118.1 L231.8,113.6 L235.0,109.0 L238.2,104.5 L241.5,100.0 L244.8,95.5 L248.0,91.1 L251.2,86.8 L254.5,82.6 L257.8,78.6 L261.0,74.7 L264.2,71.1 L267.5,67.6 L270.8,64.4 L274.0,61.5 L277.2,58.9 L280.5,56.6 L283.8,54.6 L287.0,53.0 L290.2,51.7 L293.5,50.7 L296.8,50.2 L300.0,50.0 L303.2,50.2 L306.5,50.7 L309.8,51.7 L313.0,53.0 L316.2,54.6 L319.5,56.6 L322.8,58.9 L326.0,61.5 L329.2,64.4 L332.5,67.6 L335.8,71.1 L339.0,74.7 L342.2,78.6 L345.5,82.6 L348.8,86.8 L352.0,91.1 L355.2,95.5 L358.5,100.0 L361.8,104.5 L365.0,109.0 L368.2,113.6 L371.5,118.1 L374.8,122.6 L378.0,127.0 L381.2,131.3 L384.5,135.6 L387.8,139.7 L391.0,143.7 L394.2,147.6 L397.5,151.3 L400.8,154.9 L404.0,158.3 L407.2,161.5 L410.5,164.6 L413.8,167.6 L417.0,170.3 L420.2,172.9 L423.5,175.3 L426.8,177.6 L430.0,179.7 L433.2,181.7 L436.5,183.5 L439.8,185.1 L443.0,186.7 L446.2,188.1 L449.5,189.3 L452.8,190.5 L456.0,191.6 L459.2,192.5 L462.5,193.4 L465.8,194.2 L469.0,194.9 L472.2,195.5 L475.5,196.1 L478.8,196.6 L482.0,197.0 L485.2,197.4 L488.5,197.8 L491.8,198.1 L495.0,198.3 L498.2,198.6 L501.5,198.8 L504.8,198.9 L508.0,199.1 L511.2,199.2 L514.5,199.4 L517.8,199.5 L521.0,199.5 L524.2,199.6 L527.5,199.7 L530.8,199.7 L534.0,199.8 L537.2,199.8 L540.5,199.8 L543.8,199.9 L547.0,199.9 L550.2,199.9 L553.5,199.9 L556.8,199.9 L560.0,199.9" fill="none" stroke="var(--teal)" stroke-width="2.25" />
+    <line x1="30" x2="570" y1="200" y2="200" stroke="var(--rule-strong)" />
+    <line x1="300" x2="300" y1="45" y2="200" stroke="var(--ink-3)" stroke-dasharray="4 4" />
+    <g fill="var(--ink-3)" font-family="var(--font-mono)" font-size="13" text-anchor="middle">
+      <text x="170" y="222">μ−2σ</text>
+      <text x="235" y="222">μ−σ</text>
+      <text x="300" y="222">μ</text>
+      <text x="365" y="222">μ+σ</text>
+      <text x="430" y="222">μ+2σ</text>
+    </g>
+    <g font-family="var(--font-sans)" font-size="14" fill="var(--ink)">
+      <rect x="40" y="38" width="16" height="12" fill="var(--accent)" opacity="0.4" />
+      <text x="64" y="49">within ±1σ: 68.3%</text>
+      <rect x="40" y="62" width="16" height="12" fill="var(--accent)" opacity="0.18" />
+      <text x="64" y="73">within ±2σ: 95.4%</text>
+      <text x="64" y="97" fill="var(--ink-3)">within ±3σ: 99.7%</text>
+    </g>
+  </svg>
+</Figure>
+
+So a lidar spec of "σ = 2 cm" on a 2.00 m wall means: about 68% of readings fall in 1.98 to 2.02 m and about 95% in 1.96 to 2.04 m. The peak density is $1/(0.02\sqrt{2\pi}) \approx 19.9$ per metre, which is the curve in Figure 1. Another reminder that densities are not probabilities.
+
+Why Gaussians everywhere? Partly because noise that is the sum of many small independent effects tends to look Gaussian (see the central limit theorem in Going deeper), and partly because Gaussians are wonderfully convenient: Bayes' rule with a Gaussian prior and a Gaussian likelihood gives a Gaussian posterior. That convenience is the whole reason the Kalman filter is so cheap.
+
+#### More than one dimension: covariance as an ellipse
+
+A robot's position is two numbers, $(x, y)$, and their uncertainties are linked. Stack them into a vector $\mathbf{x}$. The mean becomes a vector $\boldsymbol{\mu}$, and the variance becomes a matrix called the **covariance** $\Sigma$ (capital sigma, not a sum here, sadly the same letter):
+
+$$
+\Sigma = \begin{bmatrix} \sigma_x^2 & \sigma_{xy} \\ \sigma_{xy} & \sigma_y^2 \end{bmatrix}
+$$
+
+The diagonal holds each coordinate's own variance. The off-diagonal **covariance** $\sigma_{xy} = \mathbb{E}[(X - \mu_x)(Y - \mu_y)]$ says whether the two tend to err together: positive means "when $x$ is too big, $y$ tends to be too big too". The multivariate Gaussian density in $d$ dimensions is
+
+$$
+p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} \, |\Sigma|^{1/2}} \exp\!\left(-\tfrac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^\top \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu})\right)
+$$
+
+Same shape as before: the term in the exponent is a squared distance from the centre, now measured through the inverse covariance $\Sigma^{-1}$ instead of dividing by $\sigma^2$, and $|\Sigma|$ (the determinant) handles normalization.
+
+<Aside label="Careful">In 2D, the 1σ ellipse contains only about 39% of the probability, not 68%. The 2σ ellipse contains about 86%. The familiar 68/95 numbers are for one dimension.</Aside>
+
+The picture is what matters. Points of equal density form ellipses. This is where the Linear Algebra chapter pays off: the **eigenvectors** of $\Sigma$ point along the ellipse's axes, and the square roots of the **eigenvalues** are the lengths of its half-axes. A robot that has driven forward with slippery wheels might have $\Sigma = \begin{bmatrix} 0.04 & 0 \\ 0 & 0.01 \end{bmatrix}$ m² in its own frame: a standard deviation of 0.2 m along its heading and 0.1 m sideways. An ellipse twice as long as it is wide, aligned with the direction of travel. Rotate into a world frame where the robot faces diagonally and the off-diagonal entries become nonzero; the ellipse is the same, only the numbers describing it change.
+
+<Figure label="Figure 4" caption="A 2D Gaussian belief about a robot's position. Dots are samples. The solid ellipse is the 1σ contour and the dashed one is 2σ. The axes of the 1σ ellipse point along the eigenvectors of the covariance, and its half-lengths are the square roots of the eigenvalues (the 2σ ellipse is twice as big)." minWidth="420px">
+  <svg viewBox="0 0 520 300" role="img" aria-label="A cloud of sample dots shaped like a tilted ellipse, with a solid inner ellipse and a dashed outer ellipse. Two axis lines labelled square root of lambda one, the long axis, and square root of lambda two, the short axis. A dot marks the mean in the centre.">
+    <title>Covariance as an ellipse</title>
+    <g fill="var(--ink-3)" opacity="0.7">
+      <circle cx="284" cy="183" r="2.6" /> <circle cx="206" cy="210" r="2.6" /> <circle cx="238" cy="151" r="2.6" /> <circle cx="400" cy="90" r="2.6" /> <circle cx="267" cy="173" r="2.6" /> <circle cx="341" cy="111" r="2.6" /> <circle cx="289" cy="102" r="2.6" /> <circle cx="227" cy="150" r="2.6" /> <circle cx="143" cy="151" r="2.6" /> <circle cx="139" cy="198" r="2.6" /> <circle cx="243" cy="147" r="2.6" /> <circle cx="247" cy="109" r="2.6" /> <circle cx="257" cy="160" r="2.6" /> <circle cx="303" cy="100" r="2.6" /> <circle cx="204" cy="105" r="2.6" /> <circle cx="194" cy="103" r="2.6" /> <circle cx="172" cy="230" r="2.6" /> <circle cx="111" cy="248" r="2.6" /> <circle cx="280" cy="130" r="2.6" /> <circle cx="300" cy="150" r="2.6" /> <circle cx="333" cy="108" r="2.6" /> <circle cx="209" cy="152" r="2.6" /> <circle cx="188" cy="182" r="2.6" /> <circle cx="217" cy="208" r="2.6" /> <circle cx="110" cy="181" r="2.6" /> <circle cx="163" cy="122" r="2.6" /> <circle cx="365" cy="16" r="2.6" /> <circle cx="232" cy="144" r="2.6" /> <circle cx="353" cy="36" r="2.6" /> <circle cx="328" cy="93" r="2.6" /> <circle cx="240" cy="136" r="2.6" /> <circle cx="291" cy="95" r="2.6" /> <circle cx="259" cy="163" r="2.6" /> <circle cx="361" cy="18" r="2.6" /> <circle cx="383" cy="126" r="2.6" /> <circle cx="229" cy="175" r="2.6" /> <circle cx="248" cy="214" r="2.6" /> <circle cx="272" cy="137" r="2.6" /> <circle cx="241" cy="152" r="2.6" /> <circle cx="235" cy="130" r="2.6" /> <circle cx="383" cy="25" r="2.6" /> <circle cx="254" cy="166" r="2.6" /> <circle cx="243" cy="153" r="2.6" /> <circle cx="297" cy="167" r="2.6" /> <circle cx="222" cy="154" r="2.6" /> <circle cx="408" cy="100" r="2.6" /> <circle cx="220" cy="251" r="2.6" /> <circle cx="308" cy="107" r="2.6" /> <circle cx="179" cy="198" r="2.6" /> <circle cx="185" cy="147" r="2.6" /> <circle cx="159" cy="179" r="2.6" /> <circle cx="334" cy="100" r="2.6" /> <circle cx="164" cy="218" r="2.6" /> <circle cx="276" cy="172" r="2.6" /> <circle cx="345" cy="104" r="2.6" /> <circle cx="249" cy="154" r="2.6" /> <circle cx="187" cy="208" r="2.6" /> <circle cx="362" cy="109" r="2.6" /> <circle cx="239" cy="150" r="2.6" /> <circle cx="193" cy="153" r="2.6" /> <circle cx="220" cy="139" r="2.6" /> <circle cx="207" cy="119" r="2.6" /> <circle cx="286" cy="140" r="2.6" /> <circle cx="145" cy="122" r="2.6" /> <circle cx="274" cy="182" r="2.6" /> <circle cx="200" cy="161" r="2.6" /> <circle cx="228" cy="188" r="2.6" /> <circle cx="207" cy="210" r="2.6" /> <circle cx="251" cy="187" r="2.6" /> <circle cx="259" cy="142" r="2.6" /> <circle cx="144" cy="180" r="2.6" /> <circle cx="250" cy="178" r="2.6" /> <circle cx="268" cy="122" r="2.6" /> <circle cx="303" cy="165" r="2.6" /> <circle cx="243" cy="142" r="2.6" /> <circle cx="242" cy="187" r="2.6" /> <circle cx="286" cy="105" r="2.6" /> <circle cx="281" cy="123" r="2.6" /> <circle cx="222" cy="211" r="2.6" /> <circle cx="310" cy="101" r="2.6" /> <circle cx="273" cy="162" r="2.6" /> <circle cx="212" cy="168" r="2.6" /> <circle cx="284" cy="76" r="2.6" /> <circle cx="294" cy="160" r="2.6" /> <circle cx="278" cy="94" r="2.6" /> <circle cx="271" cy="114" r="2.6" /> <circle cx="310" cy="148" r="2.6" /> <circle cx="265" cy="120" r="2.6" /> <circle cx="229" cy="195" r="2.6" />
+    </g>
+    <ellipse cx="260" cy="150" rx="160" ry="64" transform="rotate(-25 260 150)" fill="none" stroke="var(--teal)" stroke-width="1.5" stroke-dasharray="6 5" />
+    <ellipse cx="260" cy="150" rx="80" ry="32" transform="rotate(-25 260 150)" fill="var(--accent)" fill-opacity="0.12" stroke="var(--accent)" stroke-width="2.25" />
+    <g stroke="var(--ink)" stroke-width="1.75">
+      <line x1="260" y1="150" x2="332.5" y2="116.2" />
+      <line x1="260" y1="150" x2="273.5" y2="179" />
+    </g>
+    <circle cx="260" cy="150" r="4" fill="var(--ink)" />
+    <g font-family="var(--font-sans)" font-size="14" fill="var(--ink)" stroke="var(--paper)" stroke-width="5" stroke-linejoin="round" paint-order="stroke">
+      <text x="338" y="112">√λ₁ (long axis)</text>
+      <text x="278" y="198">√λ₂</text>
+      <text x="420" y="30" fill="var(--teal)">2σ</text>
+      <text x="350" y="146" fill="var(--accent)">1σ</text>
+    </g>
+  </svg>
+</Figure>
+
+<Callout type="key-idea">
+  A Gaussian is fully described by its mean and its covariance. In more than one dimension, picture the covariance as an ellipse: its shape and tilt say in which directions the robot is unsure and which errors move together.
+</Callout>
+
+### Sampling and Monte Carlo
+
+**Sampling** means drawing concrete values from a distribution, the way a simulator rolls dice. Software can draw from a Gaussian in nanoseconds. Why would you want to?
+
+Because many questions are hard to answer with formulas but easy to answer by simulation. Suppose a grasp succeeds or fails depending on how far the real object pose is from the estimated one, and the pose error is Gaussian. What is the probability of success? The honest math might involve a messy integral over the contact geometry. The **Monte Carlo** answer: draw 1000 poses from the error distribution, simulate each grasp, count successes. If 870 succeed, your estimate is 0.87.
+
+In general, to estimate the expected value of any function $f$ of a random variable, average it over $N$ samples $x_1, \dots, x_N$:
+
+$$
+\mathbb{E}[f(X)] \approx \frac{1}{N} \sum_{i=1}^{N} f(x_i)
+$$
+
+(For the grasp, $f(x)$ is 1 if the grasp succeeds at pose $x$ and 0 otherwise, so the average is the success rate.) The **law of large numbers** says this average converges to the true expected value as $N$ grows. How fast? For independent samples, the typical error shrinks like $\sigma / \sqrt{N}$, where $\sigma$ is the standard deviation of $f(X)$. Four times the samples halves the error. For the grasp estimate, that works out to an error of about $\sqrt{0.87 \times 0.13 / 1000} \approx 0.01$, so "0.87, give or take 0.01".
+
+You will see sampling all over robot learning: particle filters represent beliefs as samples, domain randomization samples physics parameters, RL estimates returns by averaging rollouts, and a stochastic policy *is* something you sample actions from.
+
+<Callout type="key-idea">
+  If you can sample from it, you can estimate anything about it: average over samples. The error shrinks like $1/\sqrt{N}$, so precision is cheap at first and expensive later.
+</Callout>
+
+### Likelihood and maximum likelihood
+
+So far we knew the distribution and asked about data. Statistics runs the other way: we have data and want the distribution.
+
+Five range readings of the same wall: 2.02, 1.98, 2.01, 1.99, 2.00 m. We assume they come from a Gaussian with unknown mean $\mu$ and spread $\sigma$, independently of each other. Which $\mu$ and $\sigma$ are most plausible?
+
+The **likelihood** answers "how probable is this data, if the parameters were these?". Because the readings are independent, their joint density is the product of the individual densities. The symbol $\prod$ is to multiplication what $\sum$ is to addition:
+
+$$
+\mathcal{L}(\mu, \sigma) = \prod_{i=1}^{N} p(x_i \mid \mu, \sigma)
+$$
+
+It is the same formula as the density, but now the data is fixed and the parameters vary. **Maximum likelihood estimation** (MLE) picks the parameters that make the observed data most probable.
+
+#### Why we take logs
+
+Products of many densities are terrible to work with. Imagine 1000 data points that each have density 0.01. Their product is $0.01^{1000} = 10^{-2000}$. A computer's floating-point numbers bottom out around $10^{-308}$, so this silently becomes 0 and every parameter looks equally (im)possible.
+
+The fix is the logarithm. Logs turn products into sums, $\log(ab) = \log a + \log b$, so the **log-likelihood** is
+
+$$
+\ell(\mu, \sigma) = \log \mathcal{L}(\mu, \sigma) = \sum_{i=1}^{N} \log p(x_i \mid \mu, \sigma)
+$$
+
+Those 1000 points now give a comfortable $1000 \times \ln 0.01 \approx -4605$. And because $\log$ always increases when its input increases, whatever parameters maximize the log-likelihood also maximize the likelihood. Same answer, no underflow, and sums are easier to optimize than products. Flip the sign and you have the **negative log-likelihood** (NLL), which is a loss you minimize. A huge share of machine learning losses are NLLs in disguise.
+
+<Aside label="Logs">This page uses natural logs, $\ln$, base $e \approx 2.718$. Base 2 would work just as well; it only rescales everything by a constant.</Aside>
+
+#### Fitting the Gaussian
+
+Plug the Gaussian density into the log-likelihood. Using $\log \exp(u) = u$ and collecting terms:
+
+$$
+\ell(\mu, \sigma) = -\frac{N}{2} \ln\!\left(2\pi\sigma^2\right) - \frac{1}{2\sigma^2} \sum_{i=1}^{N} (x_i - \mu)^2
+$$
+
+Only the last term involves $\mu$, and it has a minus sign, so maximizing $\ell$ over $\mu$ means *minimizing the sum of squared differences* $\sum (x_i - \mu)^2$. Which $\mu$ does that? Write $\bar{x}$ for the ordinary average of the data. A bit of algebra (expand the square; the cross term adds to zero because the deviations from the average cancel out) gives
+
+$$
+\sum_{i=1}^{N} (x_i - \mu)^2 = \sum_{i=1}^{N} (x_i - \bar{x})^2 + N(\bar{x} - \mu)^2
+$$
+
+The first part does not depend on $\mu$ and the second is zero exactly when $\mu = \bar{x}$, positive otherwise. So the maximum likelihood mean is just the sample average. For our readings: $\hat{\mu} = (2.02 + 1.98 + 2.01 + 1.99 + 2.00)/5 = 2.00$ m. (The hat means "estimated from data".)
+
+The maximum likelihood variance turns out to be the average squared deviation, $\hat{\sigma}^2 = \frac{1}{N}\sum (x_i - \hat{\mu})^2$. The deviations are $0.02, -0.02, 0.01, -0.01, 0$, their squares sum to $0.0010$, and dividing by 5 gives $\hat{\sigma}^2 = 0.0002$ m², so $\hat{\sigma} \approx 0.014$ m. This sensor's noise is about 1.4 cm.
+
+<Aside label="N or N−1?">Statistics texts often divide by $N - 1$ instead of $N$ for the variance. That version is unbiased (right on average across many datasets); the MLE version is slightly too small for tiny $N$. With lots of data the difference vanishes.</Aside>
+
+#### Why minimizing squared error is maximum likelihood
+
+Here is the payoff. Say a neural network $f_\theta$ (with weights $\theta$, "theta") predicts an action $a$ from an observation $o$, and you model the demonstrator's action as that prediction plus Gaussian noise: $a = f_\theta(o) + \varepsilon$ with $\varepsilon \sim \mathcal{N}(0, \sigma^2)$. The negative log-likelihood of one demonstrated pair is
+
+$$
+-\log p(a \mid o, \theta) = \frac{\big(a - f_\theta(o)\big)^2}{2\sigma^2} + \tfrac{1}{2}\ln\!\left(2\pi\sigma^2\right)
+$$
+
+With $\sigma$ fixed, the second term is a constant and the first is the squared error scaled by a constant. So minimizing the **mean squared error** over a dataset is *exactly* maximum likelihood under a Gaussian noise model. Every time someone trains a behaviour-cloning policy with an MSE loss, they are quietly assuming the demonstrator's actions are one best action plus Gaussian jitter. Hold that thought: it is about to cause a crash.
+
+<Callout type="key-idea">
+  Maximum likelihood picks the parameters that make your data most probable. Take logs so products become sums. Under Gaussian noise, maximizing likelihood is the same as minimizing squared error, which is why MSE is everywhere.
+</Callout>
+
+### Cross-entropy and KL divergence
+
+When the thing being predicted is discrete (a class label, a grasp pose from a list, a discretized action token) the model outputs a probability for every option. Call the true distribution $p$ and the model's distribution $q$. The **cross-entropy** is
+
+$$
+H(p, q) = -\sum_x p(x) \log q(x)
+$$
+
+When the label is a single known answer, $p$ puts all its weight on the correct option and the sum collapses to $-\log q(\text{correct})$: the negative log-probability the model gave the right answer. If the model gives the correct grasp pose probability 0.7, the loss is $-\ln 0.7 \approx 0.36$. If it gives it only 0.1, the loss is $-\ln 0.1 \approx 2.30$. Confident and wrong is punished hard. Averaged over a dataset, cross-entropy is exactly the negative log-likelihood from the previous section, so minimizing it is maximum likelihood again. It is the standard loss for classifiers, for language models, and for vision-language-action models that emit robot actions as discrete tokens.
+
+The **Kullback-Leibler (KL) divergence** measures how different $q$ is from $p$:
+
+$$
+D_{\mathrm{KL}}(p \,\|\, q) = \sum_x p(x) \log \frac{p(x)}{q(x)} = H(p, q) - H(p)
+$$
+
+Here $H(p) = -\sum_x p(x) \log p(x)$ is the **entropy** of $p$ (more in Going deeper). KL is zero when $q = p$ and positive otherwise. It is cross-entropy minus the part you could never get rid of, so minimizing cross-entropy over $q$ also minimizes KL.
+
+One surprise: KL is not symmetric. Take $p = (0.5, 0.5)$ and $q = (0.9, 0.1)$. Then $D_{\mathrm{KL}}(p \,\|\, q) = 0.5 \ln\frac{0.5}{0.9} + 0.5 \ln\frac{0.5}{0.1} \approx 0.51$, but $D_{\mathrm{KL}}(q \,\|\, p) = 0.9 \ln\frac{0.9}{0.5} + 0.1 \ln\frac{0.1}{0.5} \approx 0.37$. So it is a "divergence", not a true distance.
+
+Where you will meet KL in robot learning: variational autoencoders (and the conditional VAEs some imitation-learning policies use) have a KL term in their loss; trust-region RL methods such as TRPO limit how far the new policy may move from the old one, measured in KL; and the training objective of diffusion models is derived from a bound built out of KL terms.
+
+<Callout type="key-idea">
+  Cross-entropy is negative log-likelihood for discrete predictions. KL divergence measures how far one distribution is from another; it is never negative, zero only when they match, and not symmetric.
+</Callout>
+
+### Multimodal behaviour: when the average is the worst answer
+
+Now everything comes together. A robot drives toward a goal with an obstacle in the way. You collect demonstrations. Half the time the human goes around the left, half the time around the right. Both are perfectly good.
+
+Train a policy with MSE. As we just showed, that is maximum likelihood with a single Gaussian around one best action. And the action that minimizes average squared error is the *mean* of the demonstrated actions (that is the identity from the Gaussian fit: the sum of squares is smallest at the average). The mean of "steer left" and "steer right" is "go straight". Straight into the obstacle.
+
+<Figure width="wide" label="Figure 5" caption="Two good ways around an obstacle. The demonstrated actions form a two-mode (bimodal) distribution: dense on the left path and the right path, nearly empty in the middle. Their average, the dashed line, goes where no demonstrator ever went." minWidth="660px">
+  <svg viewBox="0 0 820 260" role="img" aria-label="Top-down view. A start point on the left, a round obstacle in the middle and a goal on the right. Three demonstration paths curve above the obstacle and three below. A dashed line, the average, runs straight from the start into the obstacle and ends in a cross. On the far right, a sideways density plot shows two bumps aligned with the two paths and almost nothing at the obstacle's height, where the mean is marked.">
+    <title>Averaging bimodal demonstrations drives into the obstacle</title>
+    <g fill="none" stroke="var(--teal)" stroke-width="2" opacity="0.8">
+      <path d="M60,130 C180,130 230,55 360,55 C490,55 540,130 660,130" />
+      <path d="M60,130 C180,130 230,46 360,46 C490,46 540,130 660,130" opacity="0.6" />
+      <path d="M60,130 C180,130 230,64 360,64 C490,64 540,130 660,130" opacity="0.6" />
+      <path d="M60,130 C180,130 230,205 360,205 C490,205 540,130 660,130" />
+      <path d="M60,130 C180,130 230,214 360,214 C490,214 540,130 660,130" opacity="0.6" />
+      <path d="M60,130 C180,130 230,196 360,196 C490,196 540,130 660,130" opacity="0.6" />
+    </g>
+    <circle cx="360" cy="130" r="42" fill="var(--paper-2)" stroke="var(--rule-strong)" stroke-width="2" />
+    <path d="M60,130 H312" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="7 6" />
+    <path d="M308,122 l12,16 M320,122 l-12,16" stroke="var(--accent)" stroke-width="3" />
+    <circle cx="60" cy="130" r="7" fill="var(--ink)" />
+    <circle cx="660" cy="130" r="7" fill="none" stroke="var(--ink)" stroke-width="2.5" />
+    <g font-family="var(--font-sans)" font-size="14" fill="var(--ink)" text-anchor="middle">
+      <text x="60" y="160">start</text>
+      <text x="660" y="160">goal</text>
+      <text x="360" y="135" fill="var(--ink-3)">obstacle</text>
+      <text x="360" y="32" fill="var(--teal)">demos going left</text>
+      <text x="360" y="242" fill="var(--teal)">demos going right</text>
+      <text x="190" y="121" fill="var(--accent)" stroke="var(--paper)" stroke-width="5" stroke-linejoin="round" paint-order="stroke">average of demos</text>
+    </g>
+    <line x1="712" x2="712" y1="20" y2="240" stroke="var(--rule-strong)" />
+    <path d="M712,20 L723.3,20 L726.0,22 L729.0,24 L732.5,26 L736.3,28 L740.6,30 L745.2,32 L750.0,34 L755.0,36 L760.0,38 L765.0,40 L769.8,42 L774.2,44 L778.2,46 L781.5,48 L784.2,50 L786.0,52 L786.9,54 L786.9,56 L786.0,58 L784.2,60 L781.5,62 L778.2,64 L774.2,66 L769.8,68 L765.0,70 L760.0,72 L755.0,74 L750.0,76 L745.2,78 L740.6,80 L736.3,82 L732.5,84 L729.0,86 L726.0,88 L723.3,90 L721.1,92 L719.2,94 L717.6,96 L716.3,98 L715.3,100 L714.5,102 L713.8,104 L713.4,106 L713.0,108 L712.7,110 L712.5,112 L712.3,114 L712.2,116 L712.2,118 L712.1,120 L712.1,122 L712.1,124 L712.0,126 L712.0,128 L712.0,130 L712.0,132 L712.0,134 L712.1,136 L712.1,138 L712.1,140 L712.2,142 L712.2,144 L712.3,146 L712.5,148 L712.7,150 L713.0,152 L713.4,154 L713.8,156 L714.5,158 L715.3,160 L716.3,162 L717.6,164 L719.2,166 L721.1,168 L723.3,170 L726.0,172 L729.0,174 L732.5,176 L736.3,178 L740.6,180 L745.2,182 L750.0,184 L755.0,186 L760.0,188 L765.0,190 L769.8,192 L774.2,194 L778.2,196 L781.5,198 L784.2,200 L786.0,202 L786.9,204 L786.9,206 L786.0,208 L784.2,210 L781.5,212 L778.2,214 L774.2,216 L769.8,218 L765.0,220 L760.0,222 L755.0,224 L750.0,226 L745.2,228 L740.6,230 L736.3,232 L732.5,234 L729.0,236 L726.0,238 L723.3,240 L712,240" fill="var(--teal)" fill-opacity="0.2" stroke="var(--teal)" stroke-width="1.75" />
+    <line x1="706" x2="800" y1="130" y2="130" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" />
+    <g font-family="var(--font-sans)" font-size="13" text-anchor="middle">
+      <text x="756" y="124" fill="var(--accent)">mean</text>
+      <text x="756" y="256" fill="var(--ink-3)">density of demos</text>
+    </g>
+  </svg>
+</Figure>
+
+This is not a contrived corner case. Human demonstrations are full of choices like this: which hand, which grasp, which order to stack things, whether to go around the mug clockwise or counterclockwise. A distribution with several separate peaks is called **multimodal**, and a single Gaussian simply cannot represent one. It is forced to put its peak between the modes, exactly where the data is not.
+
+The fix is to model the *whole* distribution of actions, not one best action, and then sample from it. There are three popular ways:
+
+1. **Mixtures of Gaussians**: several bumps with weights (see Going deeper).
+2. **Discretize and classify**: chop the action range into bins or tokens and train with cross-entropy. A categorical distribution over bins can have as many peaks as it likes.
+3. **Diffusion policies**: learn to turn random noise into an action sample, step by step, which can represent arbitrarily complex distributions. Handling multimodal demonstrations gracefully is one of the main selling points of Diffusion Policy <Ref id="chi2023diffusion" />.
+
+<Callout type="key-idea" title="The single most important idea for robot learning on this page">
+  When demonstrations are multimodal, the average of good actions can be a bad action. A policy trained with MSE predicts that average. Policies must learn a full distribution over actions and sample from it, which is why mixture models, action tokens and diffusion policies exist.
+</Callout>
+
+## Interactive
+
+Time to get your hands on it. Below, samples are drawn from a distribution and dropped into a histogram. The histogram is scaled as a density (bar area, not height, is the fraction of samples), so as you draw more samples it settles onto the true density curve: the law of large numbers, live. The solid marker is the sample mean, the dashed one the true mean.
+
+<InteractiveSlot title="Sampling, histograms and the trouble with averages" height={520} caption="Draw samples from a Gaussian or a two-mode mixture. Sliders re-shape the distribution and re-map existing samples. The random generator is seeded, so Reset replays the same draws.">
+  <SamplingExplorer client:visible />
+</InteractiveSlot>
+
+Things to try:
+
+- **Watch convergence.** In "One Gaussian" mode, press *Draw 10* a few times and watch the sample mean wander. Then press *Draw 1000*. The wandering shrinks roughly like $1/\sqrt{N}$.
+- **Read the spread.** Move σ and note that about two thirds of the bars' area stays within one σ of the mean, wherever you put it.
+- **Break the average.** Switch to "Two modes". These are demonstrations that go left or right around an obstacle. Draw 1000 samples. The sample mean lands in the valley between the peaks, where almost no samples are. That marker is what an MSE-trained policy would do. Change "Left share" and the mean slides toward the more popular side, but it stays stranded between the modes.
+
+## Going deeper
+
+### The central limit theorem
+
+Add up many independent random quantities, each with finite variance, and the total tends toward a Gaussian, almost regardless of what the individual pieces look like. More precisely, the average of $N$ independent samples with mean $\mu$ and variance $\sigma^2$ is approximately $\mathcal{N}(\mu, \sigma^2 / N)$ for large $N$. That is where the $\sigma / \sqrt{N}$ Monte Carlo error comes from, and it is one reason sensor noise, which often comes from many small electronic and physical disturbances, is usually modelled as Gaussian. A classic party trick: add 12 uniform random numbers between 0 and 1 and subtract 6, and you get something very close to a standard normal. The theorem needs independence and finite variance, though; heavy-tailed noise such as occasional wild lidar reflections breaks it, which is why robust estimators exist <Ref id="blitzstein2019intro" />.
+
+### Entropy
+
+The **entropy** $H(p) = -\sum_x p(x)\log p(x)$ measures how uncertain, or spread out, a distribution is. A fair coin has entropy $\ln 2 \approx 0.693$ nats (exactly 1 bit if you use base-2 logs); a coin that always lands heads has entropy 0. For continuous variables there is a version called differential entropy; for a Gaussian it is $\tfrac{1}{2}\ln(2\pi e \sigma^2)$, growing with $\sigma$, and unlike the discrete kind it can be negative. Entropy is the yardstick of exploration in reinforcement learning: maximum-entropy methods such as Soft Actor-Critic reward the policy for staying random while it still can, so it does not collapse onto one behaviour too early.
+
+### Mixtures of Gaussians
+
+A **Gaussian mixture** adds several bumps together, each with its own weight:
+
+$$
+p(x) = \sum_{k=1}^{K} \pi_k \, \mathcal{N}(x \mid \mu_k, \sigma_k^2), \qquad \pi_k \ge 0, \quad \sum_{k=1}^{K} \pi_k = 1
+$$
+
+The weights $\pi_k$ (no relation to the number 3.14159 here) say how much of the probability each bump gets, which is the "Left share" slider in the interactive. A mixture can represent the left-or-right demonstrations exactly. Notice that its overall mean is $\sum_k \pi_k \mu_k$, a weighted average of the bump centres, which is why the mean lands between the modes. Mixtures are fitted with the expectation-maximization (EM) algorithm, and a neural network that outputs the weights, means and variances of a mixture is called a mixture density network <Ref id="bishop2006prml" />. Mixture heads are a common, cheap way to give a behaviour-cloning policy multimodal outputs. Their weakness is that you must choose $K$, and high-dimensional action sequences can need very many bumps, which is part of why diffusion models took over.
+
+### Bayesian versus frequentist, in one paragraph
+
+There are two philosophies of what a probability *means*. A **frequentist** treats probability as long-run frequency: the parameters of the world are fixed but unknown, and only data is random; maximum likelihood is a frequentist tool. A **Bayesian** treats probability as a degree of belief, so unknown parameters get distributions too, starting from a prior and updated with Bayes' rule into a posterior. In practice robotics is happily pragmatic: state estimation (Kalman and particle filters) is thoroughly Bayesian, while most neural-network training is maximum likelihood, sometimes with a prior sneaking in as weight decay. Both camps agree on every formula on this page; they differ in how to interpret them and which questions they prefer to ask <Ref id="deisenroth2020mml" />.

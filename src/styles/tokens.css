@@ -46,7 +46,7 @@
   --accent: #1f7a8c;         /* teal, AA on paper and paper-2 */
   --accent-ink: #ffffff;
   --accent-soft: #bfdbf7;    /* sky */
-  --teal: #022b3a;           /* secondary role: navy */
+  --teal: #235c95;           /* secondary figure/info colour: sky hue darkened, distinct from teal accent and navy ink */
   --teal-soft: #e1e5f2;
   --amber: #022b3a;          /* "draft" / warning role: navy on sky */
   --amber-soft: #bfdbf7;
@@ -75,7 +75,7 @@
   --accent: #74adb8;         /* teal lifted toward white so text passes AA */
   --accent-ink: #0a0a0a;
   --accent-soft: #022b3a;    /* navy */
-  --teal: #bcd7dd;
+  --teal: #91c2f3;          /* secondary figure/info colour: sky hue, distinct from the teal accent */
   --teal-soft: #022b3a;
   --amber: #74adb8;          /* "draft" / warning role */
   --amber-soft: #022b3a;
